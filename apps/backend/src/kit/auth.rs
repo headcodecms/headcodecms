@@ -1,3 +1,6 @@
+//! Multi-issuer OAuth 2.1 / OIDC JWT verifier (RFC 9068) with JWKS TTL cache.
+//! `sub`-only: no email or PII enters the service.
+
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -6,179 +9,199 @@ use std::{
 use anyhow::{Context, Result, bail};
 use axum::{
     Json,
-    extract::{Path, Request, State},
+    extract::{Request, State},
     http::{HeaderValue, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use http::request::Parts;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header, jwk::JwkSet};
+use rmcp::ErrorData;
 use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::RwLock;
 
 const ALGORITHMS: [Algorithm; 3] = [Algorithm::EdDSA, Algorithm::ES256, Algorithm::RS256];
-const JWKS_REFRESH: Duration = Duration::from_secs(30);
+const JWKS_MIN_REFRESH: Duration = Duration::from_secs(30);
+const JWKS_TTL: Duration = Duration::from_secs(900);
 
-/// Verifies OAuth access tokens (RFC 9068) from one issuer against its JWKS.
-/// Only `iss` and `sub` from the token reach the rest of the backend.
 #[derive(Clone)]
 pub struct Auth(Arc<Inner>);
 
 struct Inner {
+    service_name: String,
     base_url: String,
+    issuers: Vec<IssuerState>,
+    http: reqwest::Client,
+}
+
+struct IssuerState {
     issuer: String,
     jwks_url: String,
-    userinfo_url: String,
-    http: reqwest::Client,
     keys: RwLock<(JwkSet, Option<Instant>)>,
 }
 
+/// Verified caller identity (`iss` + `sub` only, never email/PII).
 #[derive(Clone, Debug)]
 pub struct Caller {
+    #[allow(dead_code)]
     pub iss: String,
     pub sub: String,
-    /// The access token, to ask the auth server for the caller's email.
-    pub token: String,
 }
 
-/// OIDC userinfo (scope `email`), used to redeem invitations.
 #[derive(Deserialize)]
-pub struct UserInfo {
-    pub email: Option<String>,
-    #[serde(default)]
-    pub email_verified: bool,
+struct UnverifiedIss {
+    iss: String,
 }
-
-/// The project slug from the MCP URL `/p/{project}/mcp`.
-#[derive(Clone, Debug)]
-pub struct Project(pub String);
 
 #[derive(Deserialize)]
 struct Claims {
     sub: String,
-    // Required: only OAuth access tokens carry `azp`, session JWTs do not.
     #[allow(dead_code)]
-    azp: String,
+    azp: Option<String>,
 }
 
 impl Auth {
-    pub fn new(base_url: &str, issuer: &str) -> Self {
+    pub fn new(
+        service_name: impl Into<String>,
+        base_url: &str,
+        issuers: Vec<String>,
+        http: reqwest::Client,
+    ) -> Self {
+        let issuers = issuers
+            .into_iter()
+            .map(|issuer| {
+                let trimmed = issuer.trim_end_matches('/').to_string();
+                let jwks_url = format!("{trimmed}/jwks");
+                IssuerState {
+                    issuer: trimmed,
+                    jwks_url,
+                    keys: RwLock::new((JwkSet { keys: vec![] }, None)),
+                }
+            })
+            .collect();
         Self(Arc::new(Inner {
+            service_name: service_name.into(),
             base_url: base_url.trim_end_matches('/').into(),
-            issuer: issuer.into(),
-            jwks_url: format!("{}/jwks", issuer.trim_end_matches('/')),
-            userinfo_url: format!("{}/oauth2/userinfo", issuer.trim_end_matches('/')),
-            http: reqwest::Client::new(),
-            keys: RwLock::new((JwkSet { keys: vec![] }, None)),
+            issuers,
+            http,
         }))
     }
 
-    pub fn resource(&self, project: &str) -> String {
-        format!("{}/p/{project}/mcp", self.0.base_url)
+    pub fn resource(&self) -> String {
+        format!("{}/mcp", self.0.base_url)
     }
 
-    fn metadata_url(&self, project: &str) -> String {
+    fn metadata_url(&self) -> String {
         format!(
-            "{}/.well-known/oauth-protected-resource/p/{project}/mcp",
+            "{}/.well-known/oauth-protected-resource/mcp",
             self.0.base_url
         )
     }
 
-    pub async fn verify(&self, token: &str, project: &str) -> Result<Caller> {
+    pub async fn verify(&self, token: &str) -> Result<Caller> {
         let header = decode_header(token)?;
         if header.typ.as_deref() != Some("at+jwt") {
-            bail!("not an access token");
+            bail!("not an access token (typ={:?})", header.typ);
         }
         if !ALGORITHMS.contains(&header.alg) {
             bail!("unsupported algorithm");
         }
         let kid = header.kid.context("missing kid")?;
-        let key = self.key(&kid).await?;
+
+        // Peek `iss` only to pick the configured issuer; signature + `iss` are verified below.
+        let iss = jsonwebtoken::dangerous::insecure_decode::<UnverifiedIss>(token)?
+            .claims
+            .iss;
+        let iss_trimmed = iss.trim_end_matches('/');
+
+        let state = self
+            .0
+            .issuers
+            .iter()
+            .find(|i| i.issuer == iss_trimmed)
+            .context("untrusted issuer")?;
+
+        let key = self.key(state, &kid).await?;
         let mut validation = Validation::new(header.alg);
-        validation.set_issuer(&[&self.0.issuer]);
-        validation.set_audience(&[self.resource(project)]);
+        validation.leeway = 30;
+        validation.set_issuer(&[&state.issuer]);
+        validation.set_audience(&[self.resource()]);
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
+
         let claims = decode::<Claims>(token, &key, &validation)?.claims;
+        if claims.azp.is_none() {
+            bail!("missing azp claim");
+        }
         Ok(Caller {
-            iss: self.0.issuer.clone(),
+            iss: state.issuer.clone(),
             sub: claims.sub,
-            token: token.into(),
         })
     }
 
-    pub async fn userinfo(&self, token: &str) -> Result<UserInfo> {
-        Ok(self
-            .0
-            .http
-            .get(&self.0.userinfo_url)
-            .bearer_auth(token)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?)
-    }
-
-    async fn key(&self, kid: &str) -> Result<DecodingKey> {
+    async fn key(&self, state: &IssuerState, kid: &str) -> Result<DecodingKey> {
         {
-            let keys = self.0.keys.read().await;
-            if let Some(jwk) = keys.0.find(kid) {
+            let keys = state.keys.read().await;
+            let fresh = keys.1.is_some_and(|at| at.elapsed() < JWKS_TTL);
+            if fresh && let Some(jwk) = keys.0.find(kid) {
                 return Ok(DecodingKey::from_jwk(jwk)?);
             }
-            if keys.1.is_some_and(|at| at.elapsed() < JWKS_REFRESH) {
+            if keys.1.is_some_and(|at| at.elapsed() < JWKS_MIN_REFRESH)
+                && keys.0.find(kid).is_none()
+            {
                 bail!("unknown kid");
             }
         }
         let fetched: JwkSet = self
             .0
             .http
-            .get(&self.0.jwks_url)
+            .get(&state.jwks_url)
             .send()
             .await?
             .error_for_status()?
             .json()
             .await?;
-        let mut keys = self.0.keys.write().await;
+        let mut keys = state.keys.write().await;
         *keys = (fetched, Some(Instant::now()));
         let jwk = keys.0.find(kid).context("unknown kid")?;
         Ok(DecodingKey::from_jwk(jwk)?)
     }
 }
 
-/// Middleware for `/p/{project}/mcp`: rejects requests without a valid token for this project
-/// with an RFC 9728 challenge, and passes `Caller` and `Project` on to the MCP tools.
-pub async fn require(
-    State(auth): State<Auth>,
-    Path(project): Path<String>,
-    mut request: Request,
-    next: Next,
-) -> Response {
+/// Extracts the verified `Caller` injected by `auth::require`.
+pub fn caller(parts: &Parts) -> Result<&Caller, ErrorData> {
+    parts
+        .extensions
+        .get::<Caller>()
+        .ok_or_else(|| ErrorData::internal_error("missing caller", None))
+}
+
+pub async fn require(State(auth): State<Auth>, mut request: Request, next: Next) -> Response {
     let token = request
         .headers()
         .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "));
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| {
+            let (scheme, rest) = v.split_once(' ')?;
+            scheme.eq_ignore_ascii_case("bearer").then_some(rest)
+        });
     let Some(token) = token else {
-        return challenge(&auth, &project, None);
+        return challenge(&auth, None);
     };
-    match auth.verify(token, &project).await {
+    match auth.verify(token).await {
         Ok(caller) => {
             request.extensions_mut().insert(caller);
-            request.extensions_mut().insert(Project(project));
             next.run(request).await
         }
         Err(error) => {
             tracing::info!(%error, "rejected access token");
-            challenge(&auth, &project, Some("invalid_token"))
+            challenge(&auth, Some("invalid_token"))
         }
     }
 }
 
-fn challenge(auth: &Auth, project: &str, error: Option<&str>) -> Response {
-    let mut value = format!(
-        "Bearer resource_metadata=\"{}\"",
-        auth.metadata_url(project)
-    );
+fn challenge(auth: &Auth, error: Option<&str>) -> Response {
+    let mut value = format!("Bearer resource_metadata=\"{}\"", auth.metadata_url());
     if let Some(error) = error {
         value.push_str(&format!(", error=\"{error}\""));
     }
@@ -187,23 +210,20 @@ fn challenge(auth: &Auth, project: &str, error: Option<&str>) -> Response {
         Json(json!({ "error": error.unwrap_or("unauthorized") })),
     )
         .into_response();
-    if let Ok(value) = HeaderValue::from_str(&value) {
-        response
-            .headers_mut()
-            .insert(header::WWW_AUTHENTICATE, value);
+    if let Ok(hv) = HeaderValue::from_str(&value) {
+        response.headers_mut().insert(header::WWW_AUTHENTICATE, hv);
     }
     response
 }
 
-/// RFC 9728 protected resource metadata for `/p/{project}/mcp`.
-pub async fn metadata(State(auth): State<Auth>, Path(project): Path<String>) -> Response {
+pub async fn metadata(State(auth): State<Auth>) -> Response {
+    let servers: Vec<&str> = auth.0.issuers.iter().map(|i| i.issuer.as_str()).collect();
     Json(json!({
-        "resource": auth.resource(&project),
-        "authorization_servers": [auth.0.issuer],
+        "resource": auth.resource(),
+        "authorization_servers": servers,
         "bearer_methods_supported": ["header"],
-        // `email` lets the backend redeem invitations by email address.
-        "scopes_supported": ["openid", "profile", "email", "offline_access"],
-        "resource_name": format!("Headcode {project}"),
+        "scopes_supported": ["openid", "offline_access"],
+        "resource_name": auth.0.service_name,
     }))
     .into_response()
 }

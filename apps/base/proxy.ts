@@ -35,7 +35,7 @@ const admin = async (req: NextRequest) => {
   if (pathname === '/admin/api' || pathname === '/admin/media')
     return Response.json({ error: 'Not signed in.' }, { status: 401 })
   const login = new URL('/admin/login', origin)
-  login.searchParams.set('returnTo', pathname)
+  login.searchParams.set('returnTo', `${pathname}${req.nextUrl.search}`)
   return NextResponse.redirect(login)
 }
 

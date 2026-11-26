@@ -1,15 +1,19 @@
-# headcode serve in a container (self-hosted, e.g. Coolify). Needs DATABASE_URL;
-# migrations run on start.
 FROM rust:1-bookworm AS build
 WORKDIR /app
-COPY . .
-# rust-toolchain.toml pins the version; rustup installs it here.
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
 RUN cargo build --release --bin headcode
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin headcode \
+  && mkdir -p /app /data \
+  && chown -R headcode:headcode /app /data
+WORKDIR /app
 COPY --from=build /app/target/release/headcode /usr/local/bin/headcode
-ENV HOST=0.0.0.0 PORT=3080
+COPY --chown=headcode:headcode skills ./skills
+USER headcode
+ENV HOST=0.0.0.0 PORT=3080 MSTACK_DATA_DIR=/data MSTACK_SKILLS_DIR=/app/skills
 EXPOSE 3080
 CMD ["headcode", "serve"]

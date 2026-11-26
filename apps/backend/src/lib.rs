@@ -1,57 +1,70 @@
 pub mod cms;
 pub mod kit;
 
-use std::sync::Arc;
-
-use anyhow::{Context, Result};
-use axum::{Router, middleware, routing::get};
-use rmcp::transport::streamable_http_server::{
-    StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
+use anyhow::Result;
+use axum::{
+    Router,
+    extract::DefaultBodyLimit,
+    middleware,
+    routing::{get, post},
 };
+use serde_json::json;
 
 use crate::{
     cms::Cms,
-    kit::{auth::Auth, db::Db},
+    kit::{
+        auth::{self, Auth},
+        events,
+        mcp::{self, SessionMode},
+        members,
+    },
 };
 
-/// The whole HTTP surface. `headcode serve` and the Vercel Function both run
-/// this router; only the way it is started differs.
-pub fn router(db: Db, base_url: &str, issuer: &str) -> Result<Router> {
-    let authority = base_url
-        .parse::<http::Uri>()?
-        .authority()
-        .context("HEADCODE_URL needs a host")?
-        .clone();
-    let config = StreamableHttpServerConfig::default()
-        .with_legacy_session_mode(false)
-        .with_json_response(true)
-        .with_allowed_hosts([authority.host(), authority.as_str()]);
-    let live = Router::new()
-        .route("/p/{project}/live", get(cms::live_list))
-        .route("/p/{project}/live/{*slug}", get(cms::live_get))
-        .route("/p/{project}/draft", get(cms::draft_list))
-        .route("/p/{project}/draft/{*slug}", get(cms::draft_get))
-        .with_state(db.clone());
-    let auth = Auth::new(base_url, issuer);
-    let tools_auth = auth.clone();
-    let mcp = StreamableHttpService::new(
-        move || Ok(Cms::new(db.clone(), tools_auth.clone())),
-        Arc::new(NeverSessionManager::default()),
-        config,
-    );
+pub const MIGRATIONS: &[&str] = &[
+    events::MIGRATION_SQL,
+    members::MIGRATION_SQL,
+    cms::MIGRATION_SQL,
+];
+
+const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
+
+/// Single-tenant HTTP + MCP router:
+/// `/mcp`, `/live`, `/live/{*slug}`, `/draft`, `/draft/{*slug}`, `/media`, `/media/{file}`,
+/// `/health`, and `/.well-known/oauth-protected-resource/mcp`.
+pub fn router(cms: Cms, auth: Auth, mode: SessionMode) -> Result<Router> {
+    let base_url = cms.base_url.clone();
+    let mcp_cms = cms.clone();
+    let mcp_routes = mcp::mcp_router(&base_url, auth.clone(), mode, move || Ok(mcp_cms.clone()))?;
+
+    let media_upload = Router::new()
+        .route("/media", post(cms::media_upload))
+        .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))
+        .route_layer(middleware::from_fn_with_state(auth, auth::require))
+        .with_state(cms.clone());
+
+    let content = Router::new()
+        .route("/live", get(cms::live_list))
+        .route("/live/{*slug}", get(cms::live_get))
+        .route("/draft", get(cms::draft_list))
+        .route("/draft/{*slug}", get(cms::draft_get))
+        .route("/media/{file}", get(cms::media_get))
+        .with_state(cms);
+
+    let hostname = std::fs::read_to_string("/etc/hostname")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|_| "local".into());
+
     Ok(Router::new()
-        .route_service("/p/{project}/mcp", mcp)
-        .route_layer(middleware::from_fn_with_state(
-            auth.clone(),
-            kit::auth::require,
-        ))
         .route(
-            "/.well-known/oauth-protected-resource/p/{project}/mcp",
-            get(kit::auth::metadata),
+            "/health",
+            get(move || {
+                let hostname = hostname.clone();
+                async move { axum::Json(json!({ "ok": true, "host": hostname })) }
+            }),
         )
-        .route("/health", get(|| async { "ok" }))
-        .with_state(auth)
-        .merge(live))
+        .merge(content)
+        .merge(media_upload)
+        .merge(mcp_routes))
 }
 
 pub fn env(name: &str, default: &str) -> String {

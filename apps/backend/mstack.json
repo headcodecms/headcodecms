@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/markustripp/mstack/main/mstack.json",
+  "source": "markustripp/mstack",
+  "version": "0.1.0",
+  "modules": {
+    "core": ["src/kit/mcp.rs", "src/kit/skills.rs", "src/kit/storage.rs"],
+    "auth": ["src/kit/auth.rs"],
+    "db-turso": ["src/kit/db.rs"],
+    "events": ["src/kit/events.rs"],
+    "members": ["src/kit/members.rs"]
+  }
+}

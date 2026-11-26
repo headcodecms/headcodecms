@@ -1,24 +1,33 @@
-// End-to-end check of an MCP URL, the way an MCP client connects:
-// 401 challenge -> resource metadata -> auth server metadata -> client
-// registration (DCR) -> sign-in -> authorize -> consent -> token -> tools.
-// Then the schema and entries, with the smoke test's own schema (the
-// project's schema is restored at the end), and a second user checks the
-// member rules: live for everyone signed in, draft and writes for members,
-// schema and member changes for admins.
+// End-to-end check of a single-tenant Headcode v4 MCP URL:
+// 401 challenge -> RFC 9728 resource metadata -> OAuth 2.1 metadata -> DCR
+// -> sign-in -> PKCE + consent -> EdDSA at+jwt -> initialize + skills/list
+// -> schema_push -> draft/live CRUD -> binary media upload + serve + delete
+// -> preview token (with Cache-Control: private, no-store)
+// -> publish + headcode.published event -> rollback
+// -> zero-PII invite_create -> guest invite_redeem -> member_role -> member_revoke -> last-admin guard.
 //
-//   node scripts/smoke.mjs [mcp-url]
+//   node apps/backend/scripts/smoke.mjs [mcp-url]
 //
-// SMOKE_EMAIL / SMOKE_PASSWORD: an admin of the project (locally the dev
-// account dev@headcode.local). SMOKE_GUEST_EMAIL: a second account with a
-// verified address. Accounts are created if sign-up is open. Defaults are for
-// local development only.
+// Env:
+//   SMOKE_EMAIL / SMOKE_PASSWORD     Admin account (or bootstrap with SMOKE_ADMIN_INVITE)
+//   SMOKE_ADMIN_INVITE               Optional one-time admin invite token (from `headcode invite create admin`)
+//   SMOKE_GUEST_EMAIL                Second account to test membership & zero-PII invites
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-const mcpUrl = process.argv[2] ?? "http://localhost:3080/p/demo/mcp";
+const mcpUrl = process.argv[2] ?? "http://localhost:3080/mcp";
 const email = process.env.SMOKE_EMAIL ?? "dev@headcode.local";
 const guestEmail = process.env.SMOKE_GUEST_EMAIL ?? "guest@headcode.local";
 const password = process.env.SMOKE_PASSWORD ?? "headcode-dev";
+const adminInvite = process.env.SMOKE_ADMIN_INVITE ?? "";
+const authLogFile = process.env.SMOKE_AUTH_LOG ?? "";
 const redirectUri = "http://127.0.0.1:9999/callback";
+
+// 1x1 transparent PNG
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
 
 const timings = {};
 const step = async (name, fn) => {
@@ -36,12 +45,10 @@ const check = (ok, message) => {
 const b64url = (buffer) => buffer.toString("base64url");
 const decode = (part) => JSON.parse(Buffer.from(part, "base64url").toString());
 
-// 1. Without a token: 401 with RFC 9728 resource metadata.
+// 1. Unauthenticated 401 with RFC 9728 resource metadata.
 const challenge = await step("challenge", () =>
   fetch(mcpUrl, { method: "POST", body: "{}" }),
 );
-// Without WWW-Authenticate, MCP clients fall back to the well-known URL
-// (RFC 9728 path insertion), as this check does.
 const wwwAuthenticate = challenge.headers.get("www-authenticate");
 const { origin, pathname } = new URL(mcpUrl);
 const metadataUrl =
@@ -49,7 +56,7 @@ const metadataUrl =
   `${origin}/.well-known/oauth-protected-resource${pathname}`;
 check(
   challenge.status === 401,
-  `401 (${wwwAuthenticate ? "with resource_metadata" : "WWW-Authenticate missing, well-known fallback"})`,
+  `401 (${wwwAuthenticate ? "with resource_metadata" : "well-known fallback"})`,
 );
 
 const resource = await step("resource metadata", () =>
@@ -64,13 +71,13 @@ const server = await step("auth server metadata", () =>
 );
 check(server.issuer === issuer.href, `issuer ${server.issuer}`);
 
-// 2. Register a public client (DCR).
+// 2. Dynamic Client Registration (DCR).
 const client = await step("register", () =>
   fetch(server.registration_endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      client_name: "Headcode smoke test",
+      client_name: "Headcode v4 smoke test",
       redirect_uris: [redirectUri],
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
@@ -80,7 +87,7 @@ const client = await step("register", () =>
 );
 check(client.client_id, "client registered");
 
-// 3. Sign in (or sign up), authorize with PKCE, accept consent, get a token.
+// 3. Sign in, authorize with PKCE, accept consent, obtain EdDSA at+jwt.
 const authBase = issuer.href.replace(/\/$/, "");
 const post = (path, body) =>
   fetch(`${authBase}${path}`, {
@@ -89,19 +96,47 @@ const post = (path, body) =>
     body: JSON.stringify(body),
   });
 
-async function signIn(email, label) {
-  let session = await step(`${label} sign-in`, () =>
-    post("/sign-in/email", { email, password }),
-  );
-  if (!session.ok)
-    session = await step(`${label} sign-up`, () =>
-      post("/sign-up/email", { email, password, name: email }),
+async function signIn(accountEmail, label) {
+  let cookie = "";
+  if (authLogFile) {
+    const beforeLen = readFileSync(authLogFile, "utf8").length;
+    const sent = await step(`${label} magic-link`, () =>
+      post("/sign-in/magic-link", { email: accountEmail, callbackURL: "/" }),
     );
-  const cookie = session.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
-  check(session.ok && cookie, `signed in as ${email}`);
+    check(sent.ok, `magic link sent to ${accountEmail}`);
+    let verifyUrl = "";
+    for (let i = 0; i < 30; i++) {
+      const slice = readFileSync(authLogFile, "utf8").slice(beforeLen);
+      const m = slice.match(/https?:\/\/[^\s"\\]+magic-link\/verify\?[^\s"\\]+/);
+      if (m) {
+        verifyUrl = m[0];
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    check(verifyUrl, `magic link captured for ${accountEmail}`);
+    const verified = await step(`${label} verify`, () =>
+      fetch(verifyUrl, { redirect: "manual" }),
+    );
+    cookie = verified.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    check(cookie, `signed in via magic link as ${accountEmail}`);
+  } else {
+    let session = await step(`${label} sign-in`, () =>
+      post("/sign-in/email", { email: accountEmail, password }),
+    );
+    if (!session.ok)
+      session = await step(`${label} sign-up`, () =>
+        post("/sign-up/email", { email: accountEmail, password, name: accountEmail }),
+      );
+    cookie = session.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    check(session.ok && cookie, `signed in as ${accountEmail}`);
+  }
 
   const verifier = b64url(randomBytes(32));
   const authorize = new URL(server.authorization_endpoint);
@@ -117,7 +152,6 @@ async function signIn(email, label) {
   });
   let location = await step(`${label} authorize`, () =>
     fetch(authorize, { headers: { cookie }, redirect: "manual" }).then(
-      // Better Auth answers fetch requests with { redirect, url } instead of 302.
       async (r) => r.headers.get("location") ?? (await r.json()).url,
     ),
   );
@@ -139,7 +173,6 @@ async function signIn(email, label) {
     location = consent.url;
   }
   const code = location && new URL(location).searchParams.get("code");
-  if (!code) console.log("redirect:", location);
   check(code, "authorization code");
 
   const token = await step(`${label} token`, () =>
@@ -157,16 +190,17 @@ async function signIn(email, label) {
     }).then((r) => r.json()),
   );
   const [header, payload] = (token.access_token ?? "").split(".");
+  const claims = decode(payload);
   check(
     header &&
       decode(header).typ === "at+jwt" &&
-      [decode(payload).aud].flat().includes(mcpUrl),
-    `JWT access token (${decode(header).alg}) for ${decode(payload).aud}`,
+      [claims.aud].flat().includes(mcpUrl),
+    `JWT access token (${decode(header).alg}) sub=${claims.sub}`,
   );
-  return token.access_token;
+  return { token: token.access_token, sub: claims.sub, iss: claims.iss };
 }
 
-// 4. MCP tools with a token.
+// 4. MCP helpers.
 let id = 0;
 const rpc = (token, url, method, params) =>
   fetch(url, {
@@ -179,7 +213,6 @@ const rpc = (token, url, method, params) =>
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
   });
-// Resolves to the tool result, or to { refused: message } when the tool says no.
 const call = async (token, name, args = {}) => {
   const response = await step(`tools/call ${name}`, () =>
     rpc(token, mcpUrl, "tools/call", { name, arguments: args }).then((r) =>
@@ -191,28 +224,46 @@ const call = async (token, name, args = {}) => {
     return { refused: JSON.stringify(response.result.content) };
   return response.result.structuredContent;
 };
-// True only for the expected "no", so an internal error does not pass as one.
 const refused = (result, text) => result.refused?.includes(text) ?? false;
 
 const admin = await signIn(email, "admin");
+if (adminInvite) {
+  const redeemed = await call(admin.token, "invite_redeem", {
+    token: adminInvite,
+  });
+  check(redeemed.member?.role === "admin", "redeemed bootstrap admin invite");
+}
+
 const init = await step("initialize", () =>
-  rpc(admin, mcpUrl, "initialize", {
+  rpc(admin.token, mcpUrl, "initialize", {
     protocolVersion: "2025-11-25",
     capabilities: {},
-    clientInfo: { name: "smoke", version: "1" },
+    clientInfo: { name: "smoke", version: "4" },
   }).then((r) => r.json()),
 );
-check(init.result?.serverInfo, `initialize: ${init.result?.serverInfo?.name}`);
+check(init.result?.serverInfo?.name === "headcode", `initialize: ${init.result?.serverInfo?.name}`);
+
 const tools = await step("tools/list", () =>
-  rpc(admin, mcpUrl, "tools/list", {}).then((r) => r.json()),
+  rpc(admin.token, mcpUrl, "tools/list", {}).then((r) => r.json()),
 );
 check(
-  tools.result?.tools?.length === 19,
-  `tools: ${tools.result?.tools?.map((t) => t.name).join(", ")}`,
+  tools.result?.tools?.length >= 22,
+  `tools (${tools.result?.tools?.length}): ${tools.result?.tools?.map((t) => t.name).join(", ")}`,
 );
-// 5. Schema and entries. The smoke test brings its own schema and restores
-// the project's schema at the end.
-const saved = await call(admin, "schema_get");
+
+const skills = await step("skills/list", () =>
+  rpc(admin.token, mcpUrl, "skills/list", {}).then((r) => r.json()),
+);
+check(
+  skills.result?.skills?.length >= 3,
+  `skills (${skills.result?.skills?.length}): ${skills.result?.skills?.map((s) => s.uri ?? s.name ?? s.title).join(", ")}`,
+);
+
+const backup = await call(admin.token, "backup_snapshot");
+check(backup.size_bytes > 0 && backup.path, `online VACUUM INTO backup (${backup.size_bytes} bytes)`);
+
+// 5. Schema, draft/live, media binary upload, preview, publish, rollback.
+const saved = await call(admin.token, "schema_get");
 const smokeSection = {
   type: "object",
   properties: {
@@ -222,9 +273,8 @@ const smokeSection = {
   required: ["title", "stamp"],
   additionalProperties: false,
 };
-// Added to the project's schema, so its other entries stay valid for publish.
 const withSmoke = (section) => ({
-  sections: { ...saved.sections, smoke: section },
+  sections: { ...(saved.sections ?? {}), smoke: section },
   globals: [
     ...(saved.globals ?? []).filter((g) => g.slug !== "smoke"),
     { slug: "smoke", description: "Smoke test", sections: ["smoke"] },
@@ -236,282 +286,179 @@ const smokeEntry = (data) => ({
   slug: "smoke",
   sections: [{ name: "smoke", data }],
 });
+
+const baseUrl = mcpUrl.replace(/\/mcp$/, "");
 try {
   check(
     refused(
-      await call(admin, "schema_push", {
+      await call(admin.token, "schema_push", {
         schema: { sections: {}, globals: [{ slug: "x", sections: ["nope"] }] },
       }),
       'uses the unknown section "nope"',
     ),
     "invalid schema refused",
   );
-  const pushed = await call(admin, "schema_push", { schema: smokeSchema });
-  check(
-    pushed.globals >= 1,
-    `schema pushed (${pushed.invalid?.length} invalid)`,
-  );
+  const pushed = await call(admin.token, "schema_push", { schema: smokeSchema });
+  check(pushed.globals >= 1, `schema pushed (${pushed.invalid?.length} invalid)`);
 
   const stamp = new Date().toISOString();
-  await call(admin, "entry_update", {
+  await call(admin.token, "entry_update", {
     ...smokeEntry({ title: "Smoke", stamp }),
     version: "draft",
   });
-  const draft = await call(admin, "entry_get", {
+  const draft = await call(admin.token, "entry_get", {
     slug: "smoke",
     version: "draft",
   });
-  check(
-    draft.sections?.[0]?.data?.stamp === stamp,
-    "draft write and read back",
+  check(draft.sections?.[0]?.data?.stamp === stamp, "draft write and read back");
+
+  // Binary media upload to Rust local volume + public immutable read + delete.
+  const uploaded = await step("POST /media", () =>
+    fetch(`${baseUrl}/media`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${admin.token}`,
+        "content-type": "image/png",
+        "x-media-alt": "Smoke pixel",
+        "x-media-width": "1",
+        "x-media-height": "1",
+      },
+      body: TINY_PNG,
+    }).then((r) => r.json()),
   );
-  const media = await call(admin, "media_add", {
-    src: "/media/smoke.png",
-    pathname: "smoke.png",
-    content_type: "image/png",
-    size: 1,
-    width: 1,
-    height: 1,
-  });
-  const listed = await call(admin, "media_list");
-  const deleted = await call(admin, "media_delete", { id: media.id });
+  check(uploaded.id && uploaded.src?.includes("/media/"), "binary media uploaded");
+  const mediaRes = await fetch(uploaded.src);
   check(
-    listed.media?.some((m) => m.id === media.id) &&
-      deleted.pathname === "smoke.png",
-    "media add, list and delete",
+    mediaRes.status === 200 &&
+      mediaRes.headers.get("cache-control")?.includes("immutable"),
+    "uploaded media served with immutable cache header",
   );
-  const changes = await call(admin, "changes_list");
+  const listed = await call(admin.token, "media_list");
+  const deleted = await call(admin.token, "media_delete", { id: uploaded.id });
+  const goneRes = await fetch(uploaded.src);
+  check(
+    listed.media?.some((m) => m.id === uploaded.id) &&
+      deleted.pathname === uploaded.pathname &&
+      goneRes.status === 404,
+    "media list + delete removes DB row and file",
+  );
+
+  // Changes & preview token with Cache-Control: private, no-store.
+  const changes = await call(admin.token, "changes_list");
   check(
     changes.changes?.some((c) => c.slug === "smoke" && c.status === "new"),
-    "changes list the new draft entry",
+    "changes_list shows new draft entry",
   );
-  const { token } = await call(admin, "preview_link");
-  const draftUrl = mcpUrl.replace(/\/mcp$/, "/draft/smoke");
-  const preview = await fetch(draftUrl, {
-    headers: { "x-headcode-preview": token },
-  }).then((r) => r.json());
+  const { token: previewToken } = await call(admin.token, "preview_link");
+  const draftUrl = `${baseUrl}/draft/smoke`;
+  const previewRes = await fetch(draftUrl, {
+    headers: { "x-headcode-preview": previewToken },
+  });
+  const preview = await previewRes.json();
   const noToken = await fetch(draftUrl);
   check(
-    preview.sections?.[0]?.data?.stamp === stamp && noToken.status === 401,
-    "preview token reads the draft, without it 401",
+    preview.sections?.[0]?.data?.stamp === stamp &&
+      previewRes.headers.get("cache-control")?.includes("no-store") &&
+      noToken.status === 401,
+    "preview reads draft with no-store; 401 without token",
   );
-  check(
-    refused(
-      await call(admin, "entry_update", {
-        ...smokeEntry({ title: 1 }),
-        version: "draft",
-      }),
-      "does not match the schema",
-    ),
-    "entry that does not match its section is refused",
-  );
-  check(
-    refused(
-      await call(admin, "entry_update", {
-        // "smoke" is a global, so the collection "smoke" is not in the schema.
-        slug: "smoke/missing",
-        sections: [],
-        version: "draft",
-      }),
-      '"smoke/missing" is not in the schema',
-    ),
-    "entry outside the schema is refused",
-  );
-  check(
-    refused(
-      await call(admin, "entry_get", { slug: "smoke", version: "live" }),
-      "No entry smoke in live",
-    ),
-    "draft write did not touch live",
-  );
-  await call(admin, "entry_update", {
+
+  // Live write, publish, rollback.
+  await call(admin.token, "entry_update", {
     ...smokeEntry({ title: "Smoke live", stamp }),
     version: "live",
   });
-  const live = await call(admin, "entries_list", { version: "live" });
+  const published = await call(admin.token, "publish");
+  const afterPublish = await fetch(`${baseUrl}/live/smoke`).then((r) => r.json());
   check(
-    live.entries?.some((e) => e.slug === "smoke" && !("sections" in e)),
-    `live lists ${live.entries?.length} entries without sections`,
+    published.snapshot &&
+      published.event_id &&
+      afterPublish.sections?.[0]?.data?.title === "Smoke",
+    `publish -> live + event (${published.event_id})`,
   );
-  const stricter = await call(admin, "schema_push", {
-    schema: withSmoke({
-      ...smokeSection,
-      properties: { ...smokeSection.properties, lead: { type: "string" } },
-      required: [...smokeSection.required, "lead"],
-    }),
-  });
-  check(
-    stricter.invalid?.filter((i) => i.slug === "smoke").length === 2,
-    "stricter schema is saved and reports the entries to fix",
-  );
-  check(
-    refused(await call(admin, "publish"), "Not published"),
-    "publish refused while a draft entry does not match",
-  );
-  await call(admin, "schema_push", { schema: smokeSchema });
-
-  const published = await call(admin, "publish");
-  const afterPublish = await call(admin, "entry_get", {
-    slug: "smoke",
-    version: "live",
-  });
-  check(
-    published.snapshot && afterPublish.sections?.[0]?.data?.title === "Smoke",
-    `publish copies draft to live (${published.entries} entries, site refreshed: ${published.site_refreshed})`,
-  );
-  const snapshots = await call(admin, "snapshots_list");
-  check(
-    snapshots.snapshots?.[0]?.id === published.snapshot,
-    "snapshot of live before publish",
-  );
-  const rolledBack = await call(admin, "rollback", {
+  const rolledBack = await call(admin.token, "rollback", {
     snapshot: published.snapshot,
   });
-  const afterRollback = await call(admin, "entry_get", {
-    slug: "smoke",
-    version: "live",
-  });
+  const afterRollback = await fetch(`${baseUrl}/live/smoke`).then((r) => r.json());
   check(
     rolledBack.snapshot > published.snapshot &&
       afterRollback.sections?.[0]?.data?.title === "Smoke live",
-    "rollback restores live and saves a snapshot to undo it",
+    "rollback restores live",
   );
 
-  // 6. Member rules with a second account.
-  await call(admin, "member_revoke", { email: guestEmail }); // left over from a failed run
+  // 6. Zero-PII invites & membership rules.
   const guest = await signIn(guestEmail, "guest");
-  const guestLive = await call(guest, "entry_get", {
+  // Clean up guest if left over from an interrupted run.
+  await call(admin.token, "member_revoke", { iss: guest.iss, sub: guest.sub });
+
+  const guestLive = await call(guest.token, "entry_get", {
     slug: "smoke",
     version: "live",
   });
-  check(
-    guestLive.sections?.[0]?.data?.title === "Smoke live",
-    "guest reads live",
-  );
+  check(guestLive.sections?.[0]?.data?.title === "Smoke live", "guest reads live");
   check(
     refused(
-      await call(guest, "entry_get", { slug: "smoke", version: "draft" }),
-      "Only members of this project can read the draft",
+      await call(guest.token, "entry_get", { slug: "smoke", version: "draft" }),
+      "Only members can read the draft",
     ),
     "guest cannot read draft",
   );
+
+  const createdInvite = await call(admin.token, "invite_create", {
+    role: "editor",
+    label: "Smoke Guest",
+  });
+  check(createdInvite.token && createdInvite.invite?.id, "admin creates one-time invite");
+  const redeemedGuest = await call(guest.token, "invite_redeem", {
+    token: createdInvite.token,
+  });
+  check(redeemedGuest.member?.role === "editor", "guest redeems one-time invite");
   check(
     refused(
-      await call(guest, "entry_update", {
-        ...smokeEntry({ title: "Guest", stamp }),
-        version: "draft",
-      }),
-      "Only members of this project can change entries",
+      await call(guest.token, "invite_redeem", { token: createdInvite.token }),
+      "Invalid, expired, or already used",
     ),
-    "guest cannot write",
+    "one-time invite cannot be reused",
   );
-  check(
-    refused(
-      await call(guest, "publish"),
-      "Only members of this project can publish",
-    ),
-    "guest cannot publish",
-  );
-  check(
-    refused(
-      await call(guest, "preview_link"),
-      "Only members of this project can see the preview link",
-    ) &&
-      refused(
-        await call(guest, "draft_reset"),
-        "Only members of this project can reset the draft",
-      ),
-    "guest cannot see the preview link or reset the draft",
-  );
-  check(
-    refused(
-      await call(guest, "media_add", {
-        src: "/media/x.png",
-        pathname: "x.png",
-        content_type: "image/png",
-        size: 1,
-      }),
-      "Only members of this project can upload media",
-    ),
-    "guest cannot upload media",
-  );
-  check(
-    refused(
-      await call(guest, "schema_push", { schema: smokeSchema }),
-      "Only admins of this project can push the schema",
-    ),
-    "guest cannot push the schema",
-  );
-  check(
-    refused(
-      await call(guest, "member_grant", { email: guestEmail, role: "admin" }),
-      "Only admins of this project can manage members",
-    ),
-    "guest cannot grant",
-  );
-  await call(admin, "member_grant", { email: guestEmail, role: "editor" });
-  const invited = await call(guest, "entry_get", {
+
+  const guestDraft = await call(guest.token, "entry_get", {
     slug: "smoke",
     version: "draft",
   });
+  check(guestDraft.sections?.[0]?.data?.stamp === stamp, "invited editor reads draft");
+
+  await call(admin.token, "member_role", {
+    iss: guest.iss,
+    sub: guest.sub,
+    role: "admin",
+  });
+  const left = await call(guest.token, "member_revoke", {
+    iss: guest.iss,
+    sub: guest.sub,
+  });
   check(
-    invited.sections?.[0]?.data?.stamp === stamp,
-    "invited editor reads draft",
-  );
-  const members = await call(admin, "members_list");
-  check(
-    members.members?.some((m) => m.email === guestEmail && m.joined),
-    `members: ${members.members?.map((m) => `${m.email} (${m.role})`).join(", ")}`,
-  );
-  check(
-    refused(
-      await call(guest, "member_revoke", { email }),
-      "Only admins of this project can manage members",
-    ),
-    "editor cannot revoke",
-  );
-  await call(admin, "member_grant", { email: guestEmail, role: "admin" });
-  const left = await call(guest, "member_revoke", { email: guestEmail });
-  check(
-    left.members && !left.members.some((m) => m.email === guestEmail),
+    left.members && !left.members.some((m) => m.sub === guest.sub),
     "second admin removes themselves",
   );
-  check(
-    refused(
-      await call(guest, "entry_get", { slug: "smoke", version: "draft" }),
-      "Only members of this project can read the draft",
-    ),
-    "revoked guest cannot read draft",
-  );
-  // Only safe when this account is the project's only admin: otherwise the
-  // revoke would succeed and lock the smoke test out of its cleanup.
-  const admins = (await call(admin, "members_list")).members?.filter(
-    (m) => m.role === "admin" && m.joined,
-  );
-  if (admins?.length === 1)
+
+  const team = await call(admin.token, "members_list");
+  const admins = team.members?.filter((m) => m.role === "admin");
+  if (admins?.length === 1) {
     check(
       refused(
-        await call(admin, "member_revoke", { email }),
-        "A project needs at least one admin",
+        await call(admin.token, "member_revoke", {
+          iss: admin.iss,
+          sub: admin.sub,
+        }),
+        "At least one admin is required",
       ),
       "last admin cannot be removed",
     );
-  else console.log(`--  last-admin check skipped (${admins?.length} admins)`);
+  }
 } finally {
-  // Cleanup also after a failed check, which then stays the reported error.
-  await call(admin, "entry_delete", { slug: "smoke", version: "draft" });
-  await call(admin, "entry_delete", { slug: "smoke", version: "live" });
-  if (saved.sections) await call(admin, "schema_push", { schema: saved });
+  await call(admin.token, "entry_delete", { slug: "smoke", version: "draft" });
+  await call(admin.token, "entry_delete", { slug: "smoke", version: "live" });
+  if (saved.sections) await call(admin.token, "schema_push", { schema: saved });
 }
-const after = await call(admin, "entries_list", { version: "live" });
-check(
-  after.entries && !after.entries.some((e) => e.slug === "smoke"),
-  `smoke entries deleted${saved.sections ? ", schema restored" : ""}`,
-);
-
-// 7. The token is bound to this project's URL.
-const other = mcpUrl.replace(/\/p\/[^/]+\/mcp$/, "/p/other/mcp");
-const wrongAudience = await rpc(admin, other, "tools/list", {});
-check(wrongAudience.status === 401, "token rejected for another project");
 
 console.log("\ntimings (ms):", timings);

@@ -5,10 +5,8 @@
       "outputs": [".next/**", "!.next/cache/**", "target/release/**"],
       "env": [
         "NEXT_PUBLIC_*",
-        "BETTER_AUTH_SECRET",
-        "DATABASE_URL",
         "HEADCODE_URL",
-        "HEADCODE_PROJECT"
+        "AUTH_URL"
       ]
     },
     "lint": {},

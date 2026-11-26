@@ -1,15 +1,9 @@
 [package]
 name = "headcode"
-version = "0.1.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 publish = false
-default-run = "headcode"
-
-# The Vercel Function; `headcode` (src/main.rs) is the CLI and server.
-[[bin]]
-name = "mcp"
-path = "api/mcp.rs"
 
 [dependencies]
 anyhow = "1.0.104"
@@ -19,21 +13,17 @@ hmac = "0.13.0"
 http = "1.5.0"
 jsonschema = { version = "0.61.2", default-features = false }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
-postgresql_embedded = { version = "0.22.0", default-features = false, features = ["theseus", "tokio", "tls-rustls-aws-lc-rs"] }
-reqwest = { version = "0.13.5", features = ["json"] }
-rmcp = { version = "=3.10.0", features = ["server", "transport-streamable-http-server"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+rmcp = { version = "=3.11.0", features = ["server", "skills-fs", "elicitation", "transport-streamable-http-server"] }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha2 = "0.11.1"
-sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "migrate", "macros", "json", "uuid", "chrono"] }
-tokio = { version = "1.54.1", features = ["full"] }
-tower = "0.5.3"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
 tracing = "0.1.44"
-tracing-subscriber = "0.3.23"
-url = "2.5.8"
-uuid = { version = "1.29.2", features = ["serde"] }
-vercel_runtime = { version = "2.4.1", features = ["axum"] }
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+turso = { version = "0.9.0-pre.6", default-features = false }
+uuid = { version = "1.29.2", features = ["v4", "serde"] }
 
 [profile.release]
 strip = true

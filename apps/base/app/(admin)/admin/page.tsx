@@ -116,6 +116,21 @@ export default function AdminPage() {
   const [adding, setAdding] = React.useState(false)
   const [newName, setNewName] = React.useState('')
   const [deleteTarget, setDeleteTarget] = React.useState<Entry | null>(null)
+  const [inviteMessage, setInviteMessage] = React.useState<string | null>(null)
+  const [inviteError, setInviteError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    const url = new URL(window.location.href)
+    const token = url.searchParams.get('invite')
+    if (!token) return
+    url.searchParams.delete('invite')
+    window.history.replaceState({}, '', url.pathname + url.search)
+    void mutate<{ member: { role: string } }>('invite_redeem', { token })
+      .then((res) =>
+        setInviteMessage(`Invite redeemed. You now have ${res.member.role} access.`),
+      )
+      .catch((err: Error) => setInviteError(err.message))
+  }, [])
 
   const draftSlugs = (list.data?.entries ?? []).map(({ slug }) => slug)
   const collectionEntries: Entry[] = draftSlugs
@@ -291,7 +306,19 @@ export default function AdminPage() {
               <TabsTrigger value="globals">Globals</TabsTrigger>
             </TabsList>
 
-            <ErrorAlert error={error ?? list.error ?? null} className="mt-4" />
+            {inviteMessage ? (
+              <p
+                role="status"
+                className="bg-muted mt-4 rounded-xl px-4 py-3 text-sm"
+              >
+                {inviteMessage}
+              </p>
+            ) : null}
+
+            <ErrorAlert
+              error={inviteError ?? error ?? list.error ?? null}
+              className="mt-4"
+            />
 
             <TabsContent value="all" className="mt-6">
               <SearchBox

@@ -46,6 +46,22 @@ export type Media = {
   created_at: string
 }
 
+export type Member = {
+  iss: string
+  sub: string
+  role: 'editor' | 'admin'
+  label: string
+  created_at: string
+}
+
+export type InviteInfo = {
+  id: string
+  role: 'editor' | 'admin'
+  label: string
+  expires_at: string
+  created_at: string
+}
+
 const invalidated = new EventTarget()
 
 const result = async <T>(res: Response) => {

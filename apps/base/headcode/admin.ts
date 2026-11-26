@@ -8,12 +8,10 @@ const trim = (url: string) => url.replace(/\/$/, '')
 export const backendUrl = trim(
   process.env.HEADCODE_URL ?? 'http://localhost:3080',
 )
-export const project = process.env.HEADCODE_PROJECT ?? 'demo'
-export const mcpUrl = `${backendUrl}/p/${project}/mcp`
+export const mcpUrl = `${backendUrl}/mcp`
 export const issuer = `${trim(process.env.AUTH_URL ?? 'http://localhost:3081')}/api/auth`
-// `pnpm client` in apps/auth prints it.
 export const clientId = process.env.HEADCODE_CLIENT_ID ?? ''
-export const scope = 'openid profile email offline_access'
+export const scope = 'openid offline_access'
 
 // The tokens live in httpOnly cookies that only /admin requests carry.
 export const cookie = {

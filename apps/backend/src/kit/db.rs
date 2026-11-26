@@ -1,80 +1,93 @@
-use std::{path::PathBuf, time::Duration};
+//! Native Turso (Rust SQLite rewrite) database helper with `PRAGMA user_version`
+//! migrations, MVCC (`BEGIN CONCURRENT`), and `VACUUM INTO` online backups.
+
+use std::path::Path;
 
 use anyhow::Result;
-use postgresql_embedded::{PostgreSQL, Settings};
-use sqlx::{
-    PgPool,
-    postgres::{PgConnectOptions, PgPoolOptions},
-};
-use tokio::net::TcpStream;
+use turso::{Builder, Connection, Database};
 
-const EMBEDDED_PORT: u16 = 54329;
-const EMBEDDED_PASSWORD: &str = "headcode";
-const DATABASE: &str = "headcode";
+#[derive(Clone)]
+pub struct Db {
+    inner: Database,
+}
 
-pub type Db = PgPool;
-
-/// Connects to `DATABASE_URL_UNPOOLED` or `DATABASE_URL`, or starts embedded Postgres in
-/// `storage/postgres` when neither is set. Neon on Vercel sets both; its pooler does not
-/// accept the `idle_session_timeout` startup option, so the direct URL comes first.
-/// The returned `PostgreSQL` keeps the embedded server alive; drop it to stop the server.
-pub async fn connect() -> Result<(Db, Option<PostgreSQL>)> {
-    let url = std::env::var("DATABASE_URL_UNPOOLED").or_else(|_| std::env::var("DATABASE_URL"));
-    let (url, embedded) = match url {
-        Ok(url) => (url, None),
-        // Already started by `headcode serve`, for example when the CLI runs next to it.
-        Err(_)
-            if TcpStream::connect(("127.0.0.1", EMBEDDED_PORT))
-                .await
-                .is_ok() =>
+impl Db {
+    pub async fn open(path: &str) -> Result<Self> {
+        if let Some(parent) = Path::new(path).parent()
+            && !parent.as_os_str().is_empty()
         {
-            (
-                format!(
-                    "postgresql://postgres:{EMBEDDED_PASSWORD}@localhost:{EMBEDDED_PORT}/{DATABASE}"
-                ),
-                None,
-            )
+            std::fs::create_dir_all(parent)?;
         }
-        Err(_) => {
-            let postgres = start_embedded().await?;
-            (postgres.settings().url(DATABASE), Some(postgres))
-        }
-    };
-    // Idle connections keep a serverless database (Neon) awake; the server
-    // closes them after 60 s so it can suspend.
-    let options = url
-        .parse::<PgConnectOptions>()?
-        .options([("idle_session_timeout", "60s")]);
-    // Connects on first use, so a cold start does not wait for the database.
-    let pool = PgPoolOptions::new()
-        .max_connections(5)
-        .acquire_timeout(Duration::from_secs(10))
-        .connect_lazy_with(options);
-    Ok((pool, embedded))
-}
-
-pub async fn migrate(db: &Db) -> Result<()> {
-    sqlx::migrate!().run(db).await?;
-    Ok(())
-}
-
-async fn start_embedded() -> Result<PostgreSQL> {
-    let storage = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("storage");
-    std::fs::create_dir_all(&storage)?;
-    let settings = Settings {
-        data_dir: storage.join("postgres"),
-        password_file: storage.join(".pgpass"),
-        port: EMBEDDED_PORT,
-        password: EMBEDDED_PASSWORD.into(),
-        temporary: false,
-        ..Settings::default()
-    };
-    let mut postgres = PostgreSQL::new(settings);
-    postgres.setup().await?;
-    postgres.start().await?;
-    if !postgres.database_exists(DATABASE).await? {
-        postgres.create_database(DATABASE).await?;
+        let inner = Builder::new_local(path).build().await?;
+        let conn = inner.connect()?;
+        let _ = conn.execute("PRAGMA journal_mode = 'mvcc'", ()).await;
+        Ok(Self { inner })
     }
-    tracing::info!("embedded postgres on {}", postgres.settings().url(DATABASE));
-    Ok(postgres)
+
+    pub fn connect(&self) -> Result<Connection> {
+        Ok(self.inner.connect()?)
+    }
+
+    /// Runs ordered SQL migrations tracked via `PRAGMA user_version`.
+    pub async fn migrate(&self, migrations: &[&str]) -> Result<()> {
+        let conn = self.connect()?;
+        let mut rows = conn.query("PRAGMA user_version", ()).await?;
+        let current: i64 = match rows.next().await? {
+            Some(row) => row.get(0)?,
+            None => 0,
+        };
+        drop(rows);
+
+        for (idx, sql) in migrations.iter().enumerate() {
+            let version = (idx + 1) as i64;
+            if version <= current {
+                continue;
+            }
+            tracing::info!(version, "applying database migration");
+            conn.execute_batch(sql).await?;
+            conn.execute(&format!("PRAGMA user_version = {version}"), ())
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Creates a consistent point-in-time snapshot copy using `VACUUM INTO`.
+    pub async fn backup_to(&self, dest: &Path) -> Result<u64> {
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        if dest.exists() {
+            std::fs::remove_file(dest)?;
+        }
+        let conn = self.connect()?;
+        let escaped = dest.to_string_lossy().replace('\'', "''");
+        conn.execute(&format!("VACUUM INTO '{escaped}'"), ())
+            .await?;
+        Ok(std::fs::metadata(dest)?.len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn migrates_and_backs_up() {
+        let dir = std::env::temp_dir().join("mstack-db-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = Db::open(dir.join("app.db").to_str().unwrap())
+            .await
+            .unwrap();
+        db.migrate(&["CREATE TABLE items (id TEXT PRIMARY KEY);"])
+            .await
+            .unwrap();
+        // Repeating migrations is a no-op.
+        db.migrate(&["CREATE TABLE items (id TEXT PRIMARY KEY);"])
+            .await
+            .unwrap();
+        let snap = dir.join("snap.db");
+        let bytes = db.backup_to(&snap).await.unwrap();
+        assert!(bytes > 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -17,11 +17,10 @@ export type EntryBundle = ServiceEntryBundle
 
 const entryConfigs = [...headcodeConfig.globals, ...headcodeConfig.collections]
 
-// The backend (apps/backend) and this site's project in it.
+// The backend (apps/backend), single-tenant on mstack.
 const backendUrl = (
   process.env.HEADCODE_URL ?? 'http://localhost:3080'
 ).replace(/\/$/, '')
-const project = process.env.HEADCODE_PROJECT ?? 'demo'
 
 // All site content is cached. A publish expires this tag.
 export const headcodeTag = 'headcode'
@@ -40,7 +39,7 @@ const fetchLive = async (path: string) => {
   'use cache'
   cacheLife('max')
   cacheTag(headcodeTag)
-  const res = await fetch(`${backendUrl}/p/${project}/live${path}`)
+  const res = await fetch(`${backendUrl}/live${path}`)
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`Headcode backend: ${res.status} for ${path}`)
   return res.json()
@@ -97,7 +96,7 @@ const toBundle = ({
 const fetchDraft = async (token: string, path: string) => {
   // Request time only, never prerendered.
   await connection()
-  const res = await fetch(`${backendUrl}/p/${project}/draft${path}`, {
+  const res = await fetch(`${backendUrl}/draft${path}`, {
     headers: { 'x-headcode-preview': token },
     cache: 'no-store',
   })

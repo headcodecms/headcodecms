@@ -1,0 +1,48 @@
+# Uncloud & Docker Compose for Headcode CMS v4 (single-tenant on mstack).
+# Single-site users run both `headcode` and `auth` together.
+# Multi-site setups omit `auth` (or deploy only `headcode`) and point `AUTH_ISSUERS`
+# to their shared mstack-auth instance.
+services:
+  headcode:
+    image: ${HEADCODE_IMAGE:-ghcr.io/headcodecms/headcode:latest}
+    build:
+      context: ./apps/backend
+    restart: unless-stopped
+    volumes:
+      - headcode_data:/data
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3080"
+      MSTACK_DATA_DIR: /data
+      MSTACK_SKILLS_DIR: /app/skills
+      HEADCODE_URL: ${HEADCODE_URL:?Set HEADCODE_URL, e.g. https://cms.example.com}
+      AUTH_ISSUERS: ${AUTH_ISSUERS:?Set AUTH_ISSUERS, e.g. https://auth.example.com/api/auth}
+      HEADCODE_REVALIDATE_URL: ${HEADCODE_REVALIDATE_URL:-}
+      HEADCODE_REVALIDATE_SECRET: ${HEADCODE_REVALIDATE_SECRET:-}
+      MSTACK_EVENT_URL: ${MSTACK_EVENT_URL:-}
+      MSTACK_EVENT_SECRET: ${MSTACK_EVENT_SECRET:-}
+      MSTACK_SESSION_MODE: ${MSTACK_SESSION_MODE:-stateless}
+      RUST_LOG: ${RUST_LOG:-headcode=info,warn}
+    x-ports:
+      - "${HEADCODE_DOMAIN:?Set HEADCODE_DOMAIN}:3080/https"
+
+  auth:
+    profiles: ["with-auth"]
+    image: ${MSTACK_AUTH_IMAGE:-ghcr.io/markustripp/mstack-auth:latest}
+    restart: unless-stopped
+    volumes:
+      - auth_data:/data
+    environment:
+      PORT: "3081"
+      AUTH_DB_PATH: /data/auth.db
+      AUTH_URL: ${AUTH_URL:-https://auth.example.com}
+      MCP_RESOURCES: ${MCP_RESOURCES:-${HEADCODE_URL}/mcp}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-Headcode <no-reply@example.com>}
+    x-ports:
+      - "${AUTH_DOMAIN:-auth.example.com}:3081/https"
+
+volumes:
+  headcode_data:
+  auth_data:

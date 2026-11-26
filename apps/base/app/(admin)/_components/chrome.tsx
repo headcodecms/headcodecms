@@ -11,6 +11,7 @@ import {
   Moon,
   Rocket,
   Sun,
+  Users,
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -43,6 +44,7 @@ const navItems = [
   { href: '/admin', label: 'Content', icon: FileText },
   { href: '/admin/images', label: 'Images', icon: ImageIcon },
   { href: '/admin/publish', label: 'Publish', icon: Rocket },
+  { href: '/admin/team', label: 'Team', icon: Users },
 ]
 
 const entriesPrefix = '/admin/entries/'

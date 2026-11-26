@@ -3,7 +3,6 @@ import type { NextRequest } from 'next/server'
 
 import { headcodeTag } from '@/app/(site)/_lib/headcode'
 import { callTool, cookie, ToolError } from '@/headcode/admin'
-import { deleteMedia } from '@/headcode/media'
 
 // The admin's data API: the backend's MCP tools with the user's token.
 const tools = new Set([
@@ -21,6 +20,12 @@ const tools = new Set([
   'preview_rotate',
   'media_list',
   'media_delete',
+  'members_list',
+  'invite_create',
+  'invite_redeem',
+  'invite_revoke',
+  'member_role',
+  'member_revoke',
 ])
 // The admin always edits the draft; live changes only through publish.
 const draftOnly = new Set(['entry_update', 'entry_delete'])
@@ -39,16 +44,12 @@ export const POST = async (req: NextRequest) => {
       draftOnly.has(name) ? { ...args, version: 'draft' } : (args ?? {}),
     )
     if (changesLive.has(name)) revalidateTag(headcodeTag, { expire: 0 })
-    // The backend forgot the file; the site stored it, so it deletes it.
-    if (name === 'media_delete')
-      await deleteMedia((result as { pathname: string }).pathname)
     return Response.json({ result })
   } catch (error) {
     if (!(error instanceof ToolError)) throw error
-    // The backend's hint is for agents; people ask an admin.
     const message = error.message.replace(
-      'A project admin can add you with member_grant.',
-      'Ask a project admin to add you. If you were invited, confirm your email address first (the link is in your inbox), then reload.',
+      'An admin can create a one-time invite with invite_create.',
+      'Ask an admin for a one-time invite link, then open it while signed in.',
     )
     return Response.json({ error: message }, { status: 400 })
   }
