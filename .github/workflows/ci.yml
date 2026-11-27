@@ -40,3 +40,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+
+  image:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v4'
+    needs: [backend]
+    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/backend
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ghcr.io/headcodecms/headcode:v4
+            ghcr.io/headcodecms/headcode:${{ github.sha }}
