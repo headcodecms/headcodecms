@@ -31,6 +31,14 @@ CREATE TABLE IF NOT EXISTS outbox (
 CREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox (delivered_at, created_at);
 ";
 
+/// Returned by [`emit`]: the event id and the exact JSON payload stored in the outbox.
+#[derive(Clone, Debug)]
+pub struct Emitted {
+    pub id: String,
+    #[allow(dead_code)]
+    pub payload: String,
+}
+
 /// Records an event in the local outbox (call inside the same transaction as your write).
 /// `source` identifies the emitting service instance (typically `MSTACK_URL`).
 pub async fn emit(
@@ -39,7 +47,7 @@ pub async fn emit(
     topic: &str,
     actor_sub: Option<&str>,
     data: Value,
-) -> Result<String> {
+) -> Result<Emitted> {
     let id = Uuid::new_v4().to_string();
     let now = Utc::now().to_rfc3339();
     let payload = build_payload(&id, source, topic, actor_sub, &now, data);
@@ -55,7 +63,7 @@ pub async fn emit(
         ),
     )
     .await?;
-    Ok(id)
+    Ok(Emitted { id, payload })
 }
 
 pub fn build_payload(

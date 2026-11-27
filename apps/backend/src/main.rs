@@ -11,7 +11,7 @@ use headcode::{
     env,
     kit::{
         auth::Auth,
-        db::Db,
+        db::{self, Db},
         events,
         mcp::{self, SessionMode},
         members::{self, Role},
@@ -230,9 +230,8 @@ async fn seed(db: &Db, entries: Vec<Seed>) -> Result<usize> {
         .await
         .map_err(|e| anyhow!("{}", e.message))?;
 
-    conn.execute("BEGIN CONCURRENT", ()).await?;
     let now = Utc::now().to_rfc3339();
-    let res: Result<usize> = async {
+    db::transaction(&conn, anyhow::Error::from, async {
         let mut added = 0;
         for mut entry in entries {
             headcode::cms::schema::assign_ids(&mut entry.sections);
@@ -271,16 +270,7 @@ async fn seed(db: &Db, entries: Vec<Seed>) -> Result<usize> {
             }
             added += 1;
         }
-        conn.execute("COMMIT", ()).await?;
         Ok(added)
-    }
-    .await;
-
-    match res {
-        Ok(n) => Ok(n),
-        Err(err) => {
-            let _ = conn.execute("ROLLBACK", ()).await;
-            Err(err)
-        }
-    }
+    })
+    .await
 }

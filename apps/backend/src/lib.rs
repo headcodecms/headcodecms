@@ -37,17 +37,17 @@ pub fn router(cms: Cms, auth: Auth, mode: SessionMode) -> Result<Router> {
     let mcp_routes = mcp::mcp_router(&base_url, auth.clone(), mode, move || Ok(mcp_cms.clone()))?;
 
     let media_upload = Router::new()
-        .route("/media", post(cms::media_upload))
+        .route("/media", post(cms::http::media_upload))
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))
         .route_layer(middleware::from_fn_with_state(auth, auth::require))
         .with_state(cms.clone());
 
     let content = Router::new()
-        .route("/live", get(cms::live_list))
-        .route("/live/{*slug}", get(cms::live_get))
-        .route("/draft", get(cms::draft_list))
-        .route("/draft/{*slug}", get(cms::draft_get))
-        .route("/media/{file}", get(cms::media_get))
+        .route("/live", get(cms::http::live_list))
+        .route("/live/{*slug}", get(cms::http::live_get))
+        .route("/draft", get(cms::http::draft_list))
+        .route("/draft/{*slug}", get(cms::http::draft_get))
+        .route("/media/{file}", get(cms::http::media_get))
         .with_state(cms);
 
     let hostname = std::fs::read_to_string("/etc/hostname")

@@ -1,10 +1,35 @@
 //! Native Turso (Rust SQLite rewrite) database helper with `PRAGMA user_version`
 //! migrations, MVCC (`BEGIN CONCURRENT`), and `VACUUM INTO` online backups.
 
-use std::path::Path;
+use std::{future::Future, path::Path};
 
 use anyhow::Result;
 use turso::{Builder, Connection, Database};
+
+/// Runs `work` inside a `BEGIN CONCURRENT` transaction, committing on `Ok` and rolling back on `Err`.
+#[allow(dead_code)]
+pub async fn transaction<T, E, Fut>(
+    conn: &Connection,
+    map_db: impl Fn(turso::Error) -> E,
+    work: Fut,
+) -> Result<T, E>
+where
+    Fut: Future<Output = Result<T, E>>,
+{
+    conn.execute("BEGIN CONCURRENT", ())
+        .await
+        .map_err(&map_db)?;
+    match work.await {
+        Ok(value) => {
+            conn.execute("COMMIT", ()).await.map_err(&map_db)?;
+            Ok(value)
+        }
+        Err(err) => {
+            let _ = conn.execute("ROLLBACK", ()).await;
+            Err(err)
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct Db {

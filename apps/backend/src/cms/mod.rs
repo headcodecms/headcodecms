@@ -4,15 +4,9 @@ use std::{
     sync::Arc,
 };
 
+use ::http::request::Parts;
 use anyhow::Result;
-use axum::{
-    body::Bytes,
-    extract::{Path, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
-    response::{IntoResponse, Response},
-};
 use chrono::Utc;
-use http::request::Parts;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     handler::server::{
@@ -21,26 +15,29 @@ use rmcp::{
         wrapper::{Json, Parameters},
     },
     model::*,
-    schemars::{self, JsonSchema},
     service::RequestContext,
     tool, tool_handler, tool_router,
 };
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use turso::Connection;
 use uuid::Uuid;
 
-use crate::cms::schema::{Compiled, Schema, Section};
+use crate::cms::{
+    schema::{Compiled, Schema, Section},
+    types::*,
+};
 use crate::kit::{
     auth::{self, Caller},
-    db::Db,
+    db::{self, Db},
     events,
     mcp::{internal, refused},
-    members::{self, InviteInfo, Member, MemberUpdate, Role},
+    members::{self, MemberUpdate, Role},
     storage::LocalStorage,
 };
 
+pub mod http;
 pub mod schema;
+pub mod types;
 
 pub const MIGRATION_SQL: &str = "
 CREATE TABLE IF NOT EXISTS settings (
@@ -86,14 +83,6 @@ CREATE TABLE IF NOT EXISTS media (
 CREATE INDEX IF NOT EXISTS idx_media_created ON media (created_at DESC);
 ";
 
-const MEDIA_TYPES: &[(&str, &str)] = &[
-    ("image/jpeg", ".jpg"),
-    ("image/png", ".png"),
-    ("image/webp", ".webp"),
-    ("image/avif", ".avif"),
-    ("image/gif", ".gif"),
-];
-
 /// Shared state for HTTP handlers and MCP tool invocations.
 #[derive(Clone)]
 pub struct Cms {
@@ -103,274 +92,6 @@ pub struct Cms {
     pub base_url: String,
     pub data_dir: PathBuf,
     pub skills: Option<Arc<SkillCatalog>>,
-}
-
-#[derive(Clone, Copy, Default, PartialEq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum Version {
-    Draft,
-    #[default]
-    Live,
-}
-
-impl Version {
-    fn as_str(self) -> &'static str {
-        match self {
-            Version::Draft => "draft",
-            Version::Live => "live",
-        }
-    }
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct ListParams {
-    /// "live" (default) or "draft".
-    #[serde(default)]
-    version: Version,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct GetParams {
-    /// A global's slug, e.g. "home", or a collection item as "<collection>/<name>", e.g. "blog/hello".
-    slug: String,
-    /// "live" (default) or "draft".
-    #[serde(default)]
-    version: Version,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct UpdateParams {
-    /// A global's slug, e.g. "home", or a collection item as "<collection>/<name>", e.g. "blog/hello".
-    slug: String,
-    /// "draft" or "live". A live write changes only live; ask the user whether to apply it to draft too.
-    version: Version,
-    /// The entry's sections in page order; replaces the existing ones. Each must match its JSON Schema from schema_get.
-    sections: Vec<Section>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct DeleteParams {
-    /// The entry's slug.
-    slug: String,
-    /// "draft" or "live". Deletes only this version.
-    version: Version,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct RollbackParams {
-    /// A snapshot id from snapshots_list.
-    snapshot: i64,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct MediaAddParams {
-    /// Where the file is served, e.g. https://<cms>/media/<file>.
-    src: String,
-    /// The storage key, to delete the file later.
-    pathname: String,
-    content_type: String,
-    size: i64,
-    width: Option<i32>,
-    height: Option<i32>,
-    blur_data_url: Option<String>,
-    #[serde(default)]
-    alt: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct MediaDeleteParams {
-    /// A media id from media_list.
-    id: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct PushParams {
-    /// The schema, as written by the site's `pnpm schema`.
-    schema: Schema,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct InviteCreateParams {
-    /// "editor" (draft, publish, media) or "admin" (also manages schema and members).
-    role: Role,
-    /// Optional non-PII display label (e.g. "Editor 1" or "Agency").
-    #[serde(default)]
-    label: String,
-    /// Lifetime in hours (1..720, default 72).
-    #[serde(default = "default_invite_ttl")]
-    ttl_hours: i64,
-}
-
-fn default_invite_ttl() -> i64 {
-    72
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct InviteRedeemParams {
-    /// The one-time invite token from an admin.
-    token: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct InviteRevokeParams {
-    /// An open invite id from members_list.
-    id: String,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct MemberRoleParams {
-    /// The member's OAuth issuer (`iss`) from members_list.
-    iss: String,
-    /// The member's OAuth subject (`sub`) from members_list.
-    sub: String,
-    /// New role: "editor" or "admin".
-    role: Role,
-}
-
-#[derive(Deserialize, JsonSchema)]
-pub struct MemberRevokeParams {
-    /// The member's OAuth issuer (`iss`) from members_list.
-    iss: String,
-    /// The member's OAuth subject (`sub`) from members_list.
-    sub: String,
-}
-
-#[derive(Clone, Deserialize, Serialize, JsonSchema)]
-pub struct Entry {
-    pub slug: String,
-    pub sections: Value,
-    pub updated_at: String,
-    pub updated_by: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Listed {
-    slug: String,
-    updated_at: String,
-    updated_by: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Entries {
-    entries: Vec<Listed>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Pushed {
-    sections: usize,
-    globals: usize,
-    collections: usize,
-    /// Entries that do not match the new schema; each must be fixed on its next save.
-    invalid: Vec<Invalid>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Published {
-    entries: usize,
-    snapshot: i64,
-    event_id: String,
-    site_refreshed: bool,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct RolledBack {
-    entries: usize,
-    snapshot: i64,
-    event_id: String,
-    site_refreshed: bool,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Snapshot {
-    id: i64,
-    reason: String,
-    created_at: String,
-    created_by: String,
-    entries: i64,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Snapshots {
-    snapshots: Vec<Snapshot>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Media {
-    id: String,
-    src: String,
-    pathname: String,
-    content_type: String,
-    size: i64,
-    width: Option<i64>,
-    height: Option<i64>,
-    #[serde(rename = "blurDataURL")]
-    blur_data_url: Option<String>,
-    alt: String,
-    created_at: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct MediaList {
-    media: Vec<Media>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct MediaDeleted {
-    pathname: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Change {
-    slug: String,
-    status: String,
-    draft_updated_at: Option<String>,
-    live_updated_at: Option<String>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Changes {
-    changes: Vec<Change>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Preview {
-    token: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Reset {
-    entries: usize,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Invalid {
-    pub slug: String,
-    pub version: String,
-    pub problems: Vec<String>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct Members {
-    members: Vec<Member>,
-    invites: Vec<InviteInfo>,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct InviteCreated {
-    invite: InviteInfo,
-    /// One-time token. Shown once — share via /admin?invite=<token> or pass to invite_redeem.
-    token: String,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct InviteRedeemed {
-    member: Member,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct BackupResult {
-    path: String,
-    size_bytes: u64,
 }
 
 struct Access<'a> {
@@ -659,10 +380,7 @@ impl Cms {
         let conn = self.db.connect().map_err(internal)?;
         let schema = load_schema(&conn).await?;
 
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let tx_res: Result<(usize, i64, String, String), ErrorData> = async {
+        let (entries, snapshot, emitted) = db::transaction(&conn, internal, async {
             let draft = fetch_version_entries(&conn, "draft")
                 .await
                 .map_err(internal)?;
@@ -701,7 +419,7 @@ impl Cms {
 
             let slugs: Vec<&str> = draft.iter().map(|e| e.slug.as_str()).collect();
             let event_data = json!({ "entries": count, "snapshot": snapshot, "slugs": slugs });
-            let event_id = events::emit(
+            let emitted = events::emit(
                 &conn,
                 &self.base_url,
                 "headcode.published",
@@ -710,39 +428,21 @@ impl Cms {
             )
             .await
             .map_err(internal)?;
-            members::audit(&conn, &access.caller.sub, "publish", event_data.clone())
+            members::audit(&conn, &access.caller.sub, "publish", event_data)
                 .await
                 .map_err(internal)?;
-            conn.execute("COMMIT", ()).await.map_err(internal)?;
-
-            let payload = events::build_payload(
-                &event_id,
-                &self.base_url,
-                "headcode.published",
-                Some(&access.caller.sub),
-                &Utc::now().to_rfc3339(),
-                event_data,
-            );
-            Ok((count, snapshot, event_id, payload))
-        }
-        .await;
-
-        let (entries, snapshot, event_id, payload) = match tx_res {
-            Ok(v) => v,
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                return Err(err);
-            }
-        };
+            Ok((count, snapshot, emitted))
+        })
+        .await?;
 
         let site_refreshed = self
-            .notify_site(&conn, &event_id, "headcode.published", &payload)
+            .notify_site(&conn, &emitted.id, "headcode.published", &emitted.payload)
             .await;
 
         Ok(Json(Published {
             entries,
             snapshot,
-            event_id,
+            event_id: emitted.id,
             site_refreshed,
         }))
     }
@@ -791,10 +491,7 @@ impl Cms {
         access.require(Role::Editor, "roll back")?;
         let conn = self.db.connect().map_err(internal)?;
 
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let tx_res: Result<(usize, i64, String, String), ErrorData> = async {
+        let (entries, snapshot, emitted) = db::transaction(&conn, internal, async {
             let mut rows = conn
                 .query(
                     "SELECT entries FROM snapshots WHERE id = ?1",
@@ -810,7 +507,6 @@ impl Cms {
 
             let restored_entries: Vec<Entry> =
                 serde_json::from_str(&entries_json).map_err(internal)?;
-
             let snapshot = take_live(&conn, "rollback", &access.caller.sub)
                 .await
                 .map_err(internal)?;
@@ -834,7 +530,7 @@ impl Cms {
             let count = restored_entries.len();
             let event_data =
                 json!({ "to": params.snapshot, "snapshot": snapshot, "entries": count });
-            let event_id = events::emit(
+            let emitted = events::emit(
                 &conn,
                 &self.base_url,
                 "headcode.rolled_back",
@@ -843,39 +539,21 @@ impl Cms {
             )
             .await
             .map_err(internal)?;
-            members::audit(&conn, &access.caller.sub, "rollback", event_data.clone())
+            members::audit(&conn, &access.caller.sub, "rollback", event_data)
                 .await
                 .map_err(internal)?;
-            conn.execute("COMMIT", ()).await.map_err(internal)?;
-
-            let payload = events::build_payload(
-                &event_id,
-                &self.base_url,
-                "headcode.rolled_back",
-                Some(&access.caller.sub),
-                &Utc::now().to_rfc3339(),
-                event_data,
-            );
-            Ok((count, snapshot, event_id, payload))
-        }
-        .await;
-
-        let (entries, snapshot, event_id, payload) = match tx_res {
-            Ok(v) => v,
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                return Err(err);
-            }
-        };
+            Ok((count, snapshot, emitted))
+        })
+        .await?;
 
         let site_refreshed = self
-            .notify_site(&conn, &event_id, "headcode.rolled_back", &payload)
+            .notify_site(&conn, &emitted.id, "headcode.rolled_back", &emitted.payload)
             .await;
 
         Ok(Json(RolledBack {
             entries,
             snapshot,
-            event_id,
+            event_id: emitted.id,
             site_refreshed,
         }))
     }
@@ -914,10 +592,7 @@ impl Cms {
         access.require(Role::Editor, "reset the draft")?;
         let conn = self.db.connect().map_err(internal)?;
 
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let res: Result<usize, ErrorData> = async {
+        let entries = db::transaction(&conn, internal, async {
             conn.execute("DELETE FROM entries WHERE version = 'draft'", ())
                 .await
                 .map_err(internal)?;
@@ -937,18 +612,11 @@ impl Cms {
             )
             .await
             .map_err(internal)?;
-            conn.execute("COMMIT", ()).await.map_err(internal)?;
             Ok(copied)
-        }
-        .await;
+        })
+        .await?;
 
-        match res {
-            Ok(entries) => Ok(Json(Reset { entries })),
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                Err(err)
-            }
-        }
+        Ok(Json(Reset { entries }))
     }
 
     #[tool(
@@ -999,10 +667,7 @@ impl Cms {
         let conn = self.db.connect().map_err(internal)?;
         let fresh = new_preview_token();
 
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let res: Result<(), ErrorData> = async {
+        db::transaction(&conn, internal, async {
             conn.execute(
                 "UPDATE settings SET preview_token = ?1 WHERE id = 1",
                 [fresh.as_str()],
@@ -1011,15 +676,10 @@ impl Cms {
             .map_err(internal)?;
             members::audit(&conn, &access.caller.sub, "preview_rotate", json!({}))
                 .await
-                .map_err(internal)?;
-            conn.execute("COMMIT", ()).await.map_err(internal)?;
-            Ok(())
-        }
-        .await;
-        if let Err(err) = res {
-            let _ = conn.execute("ROLLBACK", ()).await;
-            return Err(err);
-        }
+                .map_err(internal)
+        })
+        .await?;
+
         Ok(Json(Preview { token: fresh }))
     }
 
@@ -1139,9 +799,10 @@ impl Cms {
         conn.execute("DELETE FROM media WHERE id = ?1", [params.id.as_str()])
             .await
             .map_err(internal)?;
-        // Delete local file if it lives in local storage (external URLs are ignored).
         if !pathname.contains("://") && !pathname.starts_with('/') {
-            let _ = self.storage.delete(&pathname);
+            let storage = self.storage.clone();
+            let key = pathname.clone();
+            let _ = tokio::task::spawn_blocking(move || storage.delete(&key)).await;
         }
         Ok(Json(MediaDeleted { pathname }))
     }
@@ -1157,9 +818,7 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Editor, "see the members")?;
         let conn = self.db.connect().map_err(internal)?;
-        let members = members::list_members(&conn).await.map_err(internal)?;
-        let invites = members::list_open_invites(&conn).await.map_err(internal)?;
-        Ok(Json(Members { members, invites }))
+        Ok(Json(load_team(&conn).await?))
     }
 
     #[tool(
@@ -1174,29 +833,19 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Admin, "manage members")?;
         let conn = self.db.connect().map_err(internal)?;
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let res = async {
-            let (invite, token) = members::create_invite(
+        let (invite, token) = db::transaction(&conn, internal, async {
+            members::create_invite(
                 &conn,
                 params.role,
                 &params.label,
                 params.ttl_hours,
                 &access.caller.sub,
             )
-            .await?;
-            conn.execute("COMMIT", ()).await?;
-            Ok::<_, anyhow::Error>((invite, token))
-        }
-        .await;
-        match res {
-            Ok((invite, token)) => Ok(Json(InviteCreated { invite, token })),
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                Err(internal(err))
-            }
-        }
+            .await
+            .map_err(internal)
+        })
+        .await?;
+        Ok(Json(InviteCreated { invite, token }))
     }
 
     #[tool(
@@ -1210,28 +859,17 @@ impl Cms {
     ) -> Result<Json<InviteRedeemed>, ErrorData> {
         let caller = auth::caller(&parts)?;
         let conn = self.db.connect().map_err(internal)?;
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let res = async {
-            let redeemed = members::redeem_invite(&conn, caller, &params.token).await?;
-            conn.execute("COMMIT", ()).await?;
-            Ok::<_, anyhow::Error>(redeemed)
+        let redeemed = db::transaction(&conn, internal, async {
+            members::redeem_invite(&conn, caller, &params.token)
+                .await
+                .map_err(internal)?
+                .ok_or_else(|| refused("Invalid, expired, or already used invite token."))
+        })
+        .await?;
+        if redeemed.role == Role::Admin {
+            let _ = std::fs::remove_file(self.data_dir.join("bootstrap-invite.txt"));
         }
-        .await;
-        match res {
-            Ok(Some(member)) => {
-                if member.role == Role::Admin {
-                    let _ = std::fs::remove_file(self.data_dir.join("bootstrap-invite.txt"));
-                }
-                Ok(Json(InviteRedeemed { member }))
-            }
-            Ok(None) => Err(refused("Invalid, expired, or already used invite token.")),
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                Err(internal(err))
-            }
-        }
+        Ok(Json(InviteRedeemed { member: redeemed }))
     }
 
     #[tool(
@@ -1252,9 +890,7 @@ impl Cms {
         if !removed {
             return Err(refused(format!("No open invite {}.", params.id)));
         }
-        let members = members::list_members(&conn).await.map_err(internal)?;
-        let invites = members::list_open_invites(&conn).await.map_err(internal)?;
-        Ok(Json(Members { members, invites }))
+        Ok(Json(load_team(&conn).await?))
     }
 
     #[tool(
@@ -1269,53 +905,23 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Admin, "manage members")?;
         let conn = self.db.connect().map_err(internal)?;
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let res: Result<MemberUpdate, ErrorData> = async {
-            let current = members::role(&conn, access.caller)
+        db::transaction(&conn, internal, async {
+            recheck_admin(&conn, access.caller).await?;
+            check_member_update(
+                members::set_role(
+                    &conn,
+                    &params.iss,
+                    &params.sub,
+                    params.role,
+                    &access.caller.sub,
+                )
                 .await
-                .map_err(internal)?;
-            Access {
-                caller: access.caller,
-                role: current,
-            }
-            .require(Role::Admin, "manage members")?;
-            let status = members::set_role(
-                &conn,
-                &params.iss,
+                .map_err(internal)?,
                 &params.sub,
-                params.role,
-                &access.caller.sub,
             )
-            .await
-            .map_err(internal)?;
-            if status == MemberUpdate::Updated {
-                conn.execute("COMMIT", ()).await.map_err(internal)?;
-            } else {
-                let _ = conn.execute("ROLLBACK", ()).await;
-            }
-            Ok(status)
-        }
-        .await;
-
-        match res {
-            Ok(MemberUpdate::Updated) => {
-                let members = members::list_members(&conn).await.map_err(internal)?;
-                let invites = members::list_open_invites(&conn).await.map_err(internal)?;
-                Ok(Json(Members { members, invites }))
-            }
-            Ok(MemberUpdate::NotFound) => {
-                Err(refused(format!("Member {} is not found.", params.sub)))
-            }
-            Ok(MemberUpdate::LastAdmin) => Err(refused(
-                "At least one admin is required; promote another member first.",
-            )),
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                Err(err)
-            }
-        }
+        })
+        .await?;
+        Ok(Json(load_team(&conn).await?))
     }
 
     #[tool(
@@ -1330,48 +936,17 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Admin, "manage members")?;
         let conn = self.db.connect().map_err(internal)?;
-        conn.execute("BEGIN CONCURRENT", ())
-            .await
-            .map_err(internal)?;
-        let res: Result<MemberUpdate, ErrorData> = async {
-            let current = members::role(&conn, access.caller)
-                .await
-                .map_err(internal)?;
-            Access {
-                caller: access.caller,
-                role: current,
-            }
-            .require(Role::Admin, "manage members")?;
-            let status =
+        db::transaction(&conn, internal, async {
+            recheck_admin(&conn, access.caller).await?;
+            check_member_update(
                 members::revoke_member(&conn, &params.iss, &params.sub, &access.caller.sub)
                     .await
-                    .map_err(internal)?;
-            if status == MemberUpdate::Updated {
-                conn.execute("COMMIT", ()).await.map_err(internal)?;
-            } else {
-                let _ = conn.execute("ROLLBACK", ()).await;
-            }
-            Ok(status)
-        }
-        .await;
-
-        match res {
-            Ok(MemberUpdate::Updated) => {
-                let members = members::list_members(&conn).await.map_err(internal)?;
-                let invites = members::list_open_invites(&conn).await.map_err(internal)?;
-                Ok(Json(Members { members, invites }))
-            }
-            Ok(MemberUpdate::NotFound) => {
-                Err(refused(format!("Member {} is not found.", params.sub)))
-            }
-            Ok(MemberUpdate::LastAdmin) => Err(refused(
-                "At least one admin is required; promote another member first.",
-            )),
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                Err(err)
-            }
-        }
+                    .map_err(internal)?,
+                &params.sub,
+            )
+        })
+        .await?;
+        Ok(Json(load_team(&conn).await?))
     }
 
     #[tool(
@@ -1409,27 +984,18 @@ impl Cms {
         topic: &str,
         payload: &str,
     ) -> bool {
-        let from_db = async {
-            let mut rows = conn
-                .query(
-                    "SELECT revalidate_url, revalidate_secret FROM settings WHERE id = 1",
-                    (),
-                )
-                .await
-                .ok()?;
-            let row = rows.next().await.ok()??;
-            let url: Option<String> = row.get(0).ok()?;
-            let secret: Option<String> = row.get(1).ok()?;
-            Some((url?, secret?))
-        }
-        .await;
-
+        let from_db = match read_revalidate_target(conn).await {
+            Ok(target) => target,
+            Err(error) => {
+                tracing::warn!(%error, "could not read revalidate settings");
+                None
+            }
+        };
         let target = from_db.or_else(|| {
             let url = std::env::var("HEADCODE_REVALIDATE_URL").ok()?;
             let secret = std::env::var("HEADCODE_REVALIDATE_SECRET").ok()?;
             (!url.is_empty() && !secret.is_empty()).then_some((url, secret))
         });
-
         let Some((url, secret)) = target else {
             return false;
         };
@@ -1446,266 +1012,42 @@ impl Cms {
     }
 }
 
-#[derive(Deserialize)]
-pub struct LiveQuery {
-    prefix: Option<String>,
-}
-
-/// `GET /live?prefix=blog/`: public live entries with their sections.
-pub async fn live_list(State(cms): State<Cms>, Query(query): Query<LiveQuery>) -> Response {
-    let prefix = query.prefix.unwrap_or_default();
-    let conn = match cms.db.connect() {
-        Ok(c) => c,
-        Err(err) => return server_error(err),
-    };
-    match fetch_entries_prefix(&conn, "live", &prefix).await {
-        Ok(entries) => axum::Json(json!({ "entries": entries })).into_response(),
-        Err(err) => server_error(err),
-    }
-}
-
-/// `GET /live/{*slug}`: one public live entry, or 404.
-pub async fn live_get(State(cms): State<Cms>, Path(slug): Path<String>) -> Response {
-    let conn = match cms.db.connect() {
-        Ok(c) => c,
-        Err(err) => return server_error(err),
-    };
-    match fetch_entry(&conn, "live", &slug).await {
-        Ok(Some(entry)) => axum::Json(entry).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(err) => server_error(err),
-    }
-}
-
-/// `GET /draft?prefix=` with `x-headcode-preview: <token>`.
-pub async fn draft_list(
-    State(cms): State<Cms>,
-    headers: HeaderMap,
-    Query(query): Query<LiveQuery>,
-) -> Response {
-    let conn = match cms.db.connect() {
-        Ok(c) => c,
-        Err(err) => return server_error(err),
-    };
-    match preview_allowed(&conn, &headers).await {
-        Ok(true) => {}
-        Ok(false) => return no_store(StatusCode::UNAUTHORIZED.into_response()),
-        Err(err) => return server_error(err),
-    }
-    match fetch_entries_prefix(&conn, "draft", &query.prefix.unwrap_or_default()).await {
-        Ok(entries) => no_store(axum::Json(json!({ "entries": entries })).into_response()),
-        Err(err) => server_error(err),
-    }
-}
-
-/// `GET /draft/{*slug}` with `x-headcode-preview: <token>`.
-pub async fn draft_get(
-    State(cms): State<Cms>,
-    Path(slug): Path<String>,
-    headers: HeaderMap,
-) -> Response {
-    let conn = match cms.db.connect() {
-        Ok(c) => c,
-        Err(err) => return server_error(err),
-    };
-    match preview_allowed(&conn, &headers).await {
-        Ok(true) => {}
-        Ok(false) => return no_store(StatusCode::UNAUTHORIZED.into_response()),
-        Err(err) => return server_error(err),
-    }
-    match fetch_entry(&conn, "draft", &slug).await {
-        Ok(Some(entry)) => no_store(axum::Json(entry).into_response()),
-        Ok(None) => no_store(StatusCode::NOT_FOUND.into_response()),
-        Err(err) => server_error(err),
-    }
-}
-
-/// `GET /media/{file}`: serves an uploaded image from local storage with immutable caching.
-pub async fn media_get(State(cms): State<Cms>, Path(file): Path<String>) -> Response {
-    let Some(content_type) = MEDIA_TYPES
-        .iter()
-        .find(|(_, ext)| file.ends_with(ext))
-        .map(|(ct, _)| *ct)
-    else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    match cms.storage.get(&file) {
-        Ok(Some(bytes)) => {
-            let mut resp = (StatusCode::OK, bytes).into_response();
-            if let Ok(ct) = HeaderValue::from_str(content_type) {
-                resp.headers_mut().insert(header::CONTENT_TYPE, ct);
-            }
-            resp.headers_mut().insert(
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, max-age=31536000, immutable"),
-            );
-            resp
-        }
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::BAD_REQUEST.into_response(),
-    }
-}
-
-/// `POST /media`: authenticated binary upload (Editor+), stored in local volume and indexed in DB.
-pub async fn media_upload(
-    State(cms): State<Cms>,
-    axum::Extension(caller): axum::Extension<Caller>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let conn = match cms.db.connect() {
-        Ok(c) => c,
-        Err(err) => return server_error(err),
-    };
-    match members::role(&conn, &caller).await {
-        Ok(Some(Role::Editor | Role::Admin)) => {}
-        Ok(None) => {
-            return (
-                StatusCode::FORBIDDEN,
-                axum::Json(json!({ "error": "Only members can upload media." })),
-            )
-                .into_response();
-        }
-        Err(err) => return server_error(err),
-    }
-
-    let raw_ct = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .map(|v| {
-            v.split(';')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_ascii_lowercase()
-        })
-        .unwrap_or_default();
-    let Some(&(content_type, ext)) = MEDIA_TYPES.iter().find(|(ct, _)| *ct == raw_ct) else {
-        return (
-            StatusCode::BAD_REQUEST,
-            axum::Json(json!({ "error": "Upload a JPEG, PNG, WebP, AVIF or GIF image." })),
-        )
-            .into_response();
-    };
-    if body.is_empty() {
-        return (
-            StatusCode::BAD_REQUEST,
-            axum::Json(json!({ "error": "Empty file." })),
-        )
-            .into_response();
-    }
-
-    let alt = headers
-        .get("x-media-alt")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-    let width = headers
-        .get("x-media-width")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<i64>().ok());
-    let height = headers
-        .get("x-media-height")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.parse::<i64>().ok());
-    let blur_data_url = headers
-        .get("x-media-blur")
-        .and_then(|v| v.to_str().ok())
-        .filter(|v| !v.is_empty())
-        .map(ToString::to_string);
-
-    let id = Uuid::new_v4().to_string();
-    let pathname = format!("{id}{ext}");
-    let src = format!("{}/media/{pathname}", cms.base_url);
-    let size = body.len() as i64;
-    let now = Utc::now().to_rfc3339();
-
-    if let Err(err) = cms.storage.put(&pathname, &body) {
-        return server_error(err);
-    }
-
-    let inserted = conn
-        .execute(
-            "INSERT INTO media (id, src, pathname, content_type, size, width, height, blur_data_url, alt, created_at, created_by) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            (
-                id.as_str(),
-                src.as_str(),
-                pathname.as_str(),
-                content_type,
-                size,
-                width,
-                height,
-                blur_data_url.as_deref(),
-                alt.as_str(),
-                now.as_str(),
-                caller.sub.as_str(),
-            ),
-        )
-        .await;
-
-    if let Err(err) = inserted {
-        let _ = cms.storage.delete(&pathname);
-        return server_error(err);
-    }
-
-    (
-        StatusCode::CREATED,
-        axum::Json(Media {
-            id,
-            src,
-            pathname,
-            content_type: content_type.into(),
-            size,
-            width,
-            height,
-            blur_data_url,
-            alt,
-            created_at: now,
-        }),
-    )
-        .into_response()
-}
-
-fn no_store(mut resp: Response) -> Response {
-    resp.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    );
-    resp
-}
-
-async fn preview_allowed(conn: &Connection, headers: &HeaderMap) -> Result<bool> {
-    let Some(given) = headers
-        .get("x-headcode-preview")
-        .and_then(|value| value.to_str().ok())
-    else {
-        return Ok(false);
-    };
+async fn read_revalidate_target(conn: &Connection) -> Result<Option<(String, String)>> {
     let mut rows = conn
-        .query("SELECT preview_token FROM settings WHERE id = 1", ())
+        .query(
+            "SELECT revalidate_url, revalidate_secret FROM settings WHERE id = 1",
+            (),
+        )
         .await?;
-    let stored: Option<String> = match rows.next().await? {
-        Some(row) => row.get(0)?,
-        None => None,
+    let Some(row) = rows.next().await? else {
+        return Ok(None);
     };
-    Ok(stored.is_some_and(|token| constant_time_eq(token.as_bytes(), given.as_bytes())))
+    let url: Option<String> = row.get(0)?;
+    let secret: Option<String> = row.get(1)?;
+    Ok(url
+        .zip(secret)
+        .filter(|(u, s)| !u.is_empty() && !s.is_empty()))
 }
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (&x, &y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
+async fn recheck_admin(conn: &Connection, caller: &Caller) -> Result<(), ErrorData> {
+    let role = members::role(conn, caller).await.map_err(internal)?;
+    Access { caller, role }.require(Role::Admin, "manage members")
 }
 
-fn server_error(error: impl std::fmt::Display) -> Response {
-    tracing::error!(%error, "internal error");
-    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+fn check_member_update(status: MemberUpdate, sub: &str) -> Result<(), ErrorData> {
+    match status {
+        MemberUpdate::Updated => Ok(()),
+        MemberUpdate::NotFound => Err(refused(format!("Member {sub} is not found."))),
+        MemberUpdate::LastAdmin => Err(refused(
+            "At least one admin is required; promote another member first.",
+        )),
+    }
+}
+
+async fn load_team(conn: &Connection) -> Result<Members, ErrorData> {
+    let members = members::list_members(conn).await.map_err(internal)?;
+    let invites = members::list_open_invites(conn).await.map_err(internal)?;
+    Ok(Members { members, invites })
 }
 
 pub async fn load_schema(conn: &Connection) -> Result<Compiled, ErrorData> {
@@ -1733,8 +1075,7 @@ pub async fn push_schema(db: &Db, schema: &Compiled, actor: &str) -> Result<Vec<
     let pushed = schema.schema();
     let schema_json = serde_json::to_string(pushed)?;
     let conn = db.connect()?;
-    conn.execute("BEGIN CONCURRENT", ()).await?;
-    let tx_res: Result<()> = async {
+    db::transaction(&conn, anyhow::Error::from, async {
         conn.execute(
             "UPDATE settings SET schema_json = ?1 WHERE id = 1",
             [schema_json.as_str()],
@@ -1750,15 +1091,9 @@ pub async fn push_schema(db: &Db, schema: &Compiled, actor: &str) -> Result<Vec<
                 "collections": pushed.collections.iter().map(|c| &c.slug).collect::<Vec<_>>(),
             }),
         )
-        .await?;
-        conn.execute("COMMIT", ()).await?;
-        Ok(())
-    }
-    .await;
-    if let Err(err) = tx_res {
-        let _ = conn.execute("ROLLBACK", ()).await;
-        return Err(err);
-    }
+        .await
+    })
+    .await?;
 
     let mut rows = conn
         .query(
@@ -1795,7 +1130,11 @@ async fn list_entries_summary(conn: &Connection, version: Version) -> Result<Vec
     Ok(entries)
 }
 
-async fn fetch_entry(conn: &Connection, version: &str, slug: &str) -> Result<Option<Entry>> {
+pub(crate) async fn fetch_entry(
+    conn: &Connection,
+    version: &str,
+    slug: &str,
+) -> Result<Option<Entry>> {
     let mut rows = conn
         .query(
             "SELECT slug, sections, updated_at, updated_by FROM entries WHERE version = ?1 AND slug = ?2",
@@ -1818,7 +1157,7 @@ async fn fetch_version_entries(conn: &Connection, version: &str) -> Result<Vec<E
     fetch_entries_prefix(conn, version, "").await
 }
 
-async fn fetch_entries_prefix(
+pub(crate) async fn fetch_entries_prefix(
     conn: &Connection,
     version: &str,
     prefix: &str,

@@ -29,7 +29,7 @@ export const POST = async (req: NextRequest) => {
     headers: {
       authorization: `Bearer ${token}`,
       'content-type': file.type,
-      'x-media-alt': alt,
+      'x-media-alt': encodeURIComponent(alt),
       'x-media-width': String(metadata.width),
       'x-media-height': String(metadata.height),
       'x-media-blur': metadata.blurDataURL,
