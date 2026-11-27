@@ -224,25 +224,28 @@ struct Seed {
     sections: Vec<Section>,
 }
 
-async fn seed(db: &Db, entries: Vec<Seed>) -> Result<usize> {
+async fn seed(db: &Db, mut entries: Vec<Seed>) -> Result<usize> {
     let conn = db.connect()?;
     let schema = load_schema(&conn)
         .await
         .map_err(|e| anyhow!("{}", e.message))?;
 
+    for entry in &mut entries {
+        headcode::cms::schema::assign_ids(&mut entry.sections);
+        let problems = schema.check(&entry.slug, &entry.sections);
+        if !problems.is_empty() {
+            bail!(
+                "{} does not match the schema: {}",
+                entry.slug,
+                problems.join("; ")
+            );
+        }
+    }
+
     let now = Utc::now().to_rfc3339();
-    db::transaction(&conn, anyhow::Error::from, async {
+    db::transaction(&conn, anyhow::Error::from, || async {
         let mut added = 0;
-        for mut entry in entries {
-            headcode::cms::schema::assign_ids(&mut entry.sections);
-            let problems = schema.check(&entry.slug, &entry.sections);
-            if !problems.is_empty() {
-                bail!(
-                    "{} does not match the schema: {}",
-                    entry.slug,
-                    problems.join("; ")
-                );
-            }
+        for entry in &entries {
             let mut rows = conn
                 .query(
                     "SELECT 1 FROM entries WHERE slug = ?1 LIMIT 1",

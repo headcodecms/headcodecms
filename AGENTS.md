@@ -11,6 +11,7 @@ Version 4, in development on the `v4` branch (built on `markustripp/mstack`, sin
 - Prefer the simplest solution; avoid complexity.
 - Each app keeps its own `package.json`, lockfile and `pnpm-workspace.yaml`, so it can be copied out.
 - Zero PII in the CMS backend: identify callers strictly by `(iss, sub)` from verified JWTs and manage access via hashed one-time invite tokens (`invite_create` / `invite_redeem`).
+- Workflow boundary: deterministic, service-local jobs belong inside the MCP service as MCP Tasks (backed by Turso); cross-service or LLM-driven workflows belong in the calling agent/orchestrator.
 - `node apps/backend/scripts/smoke.mjs [mcp-url]` must pass locally and after each deploy.
 - The root only holds Turborepo, the workspace list, `compose.yaml`, `skills/`, and docs.
 

@@ -1,34 +1,63 @@
 //! Native Turso (Rust SQLite rewrite) database helper with `PRAGMA user_version`
-//! migrations, MVCC (`BEGIN CONCURRENT`), and `VACUUM INTO` online backups.
+//! migrations, MVCC (`BEGIN CONCURRENT`) with conflict retry, and `VACUUM INTO` online backups.
 
-use std::{future::Future, path::Path};
+use std::{future::Future, path::Path, time::Duration};
 
 use anyhow::Result;
 use turso::{Builder, Connection, Database};
 
+const TX_MAX_ATTEMPTS: u32 = 4;
+
+fn is_retryable(err: &turso::Error) -> bool {
+    let msg = err.to_string().to_ascii_lowercase();
+    msg.contains("conflict") || msg.contains("busy") || msg.contains("locked")
+}
+
 /// Runs `work` inside a `BEGIN CONCURRENT` transaction, committing on `Ok` and rolling back on `Err`.
+/// Retries automatically with short backoff when Turso MVCC reports a transient write conflict or busy state.
 #[allow(dead_code)]
-pub async fn transaction<T, E, Fut>(
+pub async fn transaction<T, E, F, Fut>(
     conn: &Connection,
     map_db: impl Fn(turso::Error) -> E,
-    work: Fut,
+    mut work: F,
 ) -> Result<T, E>
 where
+    F: FnMut() -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
-    conn.execute("BEGIN CONCURRENT", ())
-        .await
-        .map_err(&map_db)?;
-    match work.await {
-        Ok(value) => {
-            conn.execute("COMMIT", ()).await.map_err(&map_db)?;
-            Ok(value)
+    for attempt in 0..TX_MAX_ATTEMPTS {
+        if let Err(err) = conn.execute("BEGIN CONCURRENT", ()).await {
+            if is_retryable(&err) && attempt + 1 < TX_MAX_ATTEMPTS {
+                tokio::time::sleep(backoff(attempt)).await;
+                continue;
+            }
+            return Err(map_db(err));
         }
-        Err(err) => {
-            let _ = conn.execute("ROLLBACK", ()).await;
-            Err(err)
+
+        match work().await {
+            Ok(value) => match conn.execute("COMMIT", ()).await {
+                Ok(_) => return Ok(value),
+                Err(err) => {
+                    let _ = conn.execute("ROLLBACK", ()).await;
+                    if is_retryable(&err) && attempt + 1 < TX_MAX_ATTEMPTS {
+                        tracing::debug!(attempt = attempt + 1, %err, "retrying MVCC write conflict");
+                        tokio::time::sleep(backoff(attempt)).await;
+                        continue;
+                    }
+                    return Err(map_db(err));
+                }
+            },
+            Err(err) => {
+                let _ = conn.execute("ROLLBACK", ()).await;
+                return Err(err);
+            }
         }
     }
+    unreachable!("TX_MAX_ATTEMPTS >= 1")
+}
+
+fn backoff(attempt: u32) -> Duration {
+    Duration::from_millis(15 * (1u64 << attempt))
 }
 
 #[derive(Clone)]
@@ -97,7 +126,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn migrates_and_backs_up() {
+    async fn migrates_backs_up_and_runs_concurrent_transactions() {
         let dir = std::env::temp_dir().join("mstack-db-test");
         let _ = std::fs::remove_dir_all(&dir);
         let db = Db::open(dir.join("app.db").to_str().unwrap())
@@ -110,6 +139,24 @@ mod tests {
         db.migrate(&["CREATE TABLE items (id TEXT PRIMARY KEY);"])
             .await
             .unwrap();
+
+        let c1 = db.connect().unwrap();
+        let c2 = db.connect().unwrap();
+        let (r1, r2) = tokio::join!(
+            transaction(&c1, anyhow::Error::from, || async {
+                c1.execute("INSERT INTO items (id) VALUES ('a')", ())
+                    .await?;
+                Ok(())
+            }),
+            transaction(&c2, anyhow::Error::from, || async {
+                c2.execute("INSERT INTO items (id) VALUES ('b')", ())
+                    .await?;
+                Ok(())
+            }),
+        );
+        r1.unwrap();
+        r2.unwrap();
+
         let snap = dir.join("snap.db");
         let bytes = db.backup_to(&snap).await.unwrap();
         assert!(bytes > 0);

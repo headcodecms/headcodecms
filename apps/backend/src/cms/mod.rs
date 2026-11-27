@@ -380,7 +380,7 @@ impl Cms {
         let conn = self.db.connect().map_err(internal)?;
         let schema = load_schema(&conn).await?;
 
-        let (entries, snapshot, emitted) = db::transaction(&conn, internal, async {
+        let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
             let draft = fetch_version_entries(&conn, "draft")
                 .await
                 .map_err(internal)?;
@@ -491,7 +491,7 @@ impl Cms {
         access.require(Role::Editor, "roll back")?;
         let conn = self.db.connect().map_err(internal)?;
 
-        let (entries, snapshot, emitted) = db::transaction(&conn, internal, async {
+        let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
             let mut rows = conn
                 .query(
                     "SELECT entries FROM snapshots WHERE id = ?1",
@@ -592,7 +592,7 @@ impl Cms {
         access.require(Role::Editor, "reset the draft")?;
         let conn = self.db.connect().map_err(internal)?;
 
-        let entries = db::transaction(&conn, internal, async {
+        let entries = db::transaction(&conn, internal, || async {
             conn.execute("DELETE FROM entries WHERE version = 'draft'", ())
                 .await
                 .map_err(internal)?;
@@ -667,7 +667,7 @@ impl Cms {
         let conn = self.db.connect().map_err(internal)?;
         let fresh = new_preview_token();
 
-        db::transaction(&conn, internal, async {
+        db::transaction(&conn, internal, || async {
             conn.execute(
                 "UPDATE settings SET preview_token = ?1 WHERE id = 1",
                 [fresh.as_str()],
@@ -833,7 +833,7 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Admin, "manage members")?;
         let conn = self.db.connect().map_err(internal)?;
-        let (invite, token) = db::transaction(&conn, internal, async {
+        let (invite, token) = db::transaction(&conn, internal, || async {
             members::create_invite(
                 &conn,
                 params.role,
@@ -859,7 +859,7 @@ impl Cms {
     ) -> Result<Json<InviteRedeemed>, ErrorData> {
         let caller = auth::caller(&parts)?;
         let conn = self.db.connect().map_err(internal)?;
-        let redeemed = db::transaction(&conn, internal, async {
+        let redeemed = db::transaction(&conn, internal, || async {
             members::redeem_invite(&conn, caller, &params.token)
                 .await
                 .map_err(internal)?
@@ -905,7 +905,7 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Admin, "manage members")?;
         let conn = self.db.connect().map_err(internal)?;
-        db::transaction(&conn, internal, async {
+        db::transaction(&conn, internal, || async {
             recheck_admin(&conn, access.caller).await?;
             check_member_update(
                 members::set_role(
@@ -936,7 +936,7 @@ impl Cms {
         let access = self.access(&parts).await?;
         access.require(Role::Admin, "manage members")?;
         let conn = self.db.connect().map_err(internal)?;
-        db::transaction(&conn, internal, async {
+        db::transaction(&conn, internal, || async {
             recheck_admin(&conn, access.caller).await?;
             check_member_update(
                 members::revoke_member(&conn, &params.iss, &params.sub, &access.caller.sub)
@@ -1075,7 +1075,7 @@ pub async fn push_schema(db: &Db, schema: &Compiled, actor: &str) -> Result<Vec<
     let pushed = schema.schema();
     let schema_json = serde_json::to_string(pushed)?;
     let conn = db.connect()?;
-    db::transaction(&conn, anyhow::Error::from, async {
+    db::transaction(&conn, anyhow::Error::from, || async {
         conn.execute(
             "UPDATE settings SET schema_json = ?1 WHERE id = 1",
             [schema_json.as_str()],
