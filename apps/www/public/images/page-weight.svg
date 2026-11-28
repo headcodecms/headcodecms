@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="ui-sans-serif, system-ui, sans-serif">
+  <rect width="1920" height="1080" fill="#000"/>
+  <g transform="translate(260 180)">
+    <rect width="560" height="720" fill="#fff" fill-opacity=".08" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>
+    <rect x="40" y="40" width="480" height="140" fill="#1f2bff"/>
+    <rect x="40" y="210" width="380" height="24" fill="#fff" fill-opacity=".5"/>
+    <rect x="40" y="250" width="440" height="24" fill="#fff" fill-opacity=".5"/>
+    <rect x="40" y="290" width="300" height="24" fill="#fff" fill-opacity=".5"/>
+    <rect x="40" y="360" width="480" height="320" fill="#fff" fill-opacity=".15"/>
+    <text x="0" y="790" fill="#fff" font-size="40" font-weight="500" letter-spacing="-1">With animation library</text>
+    <text x="0" y="845" fill="#fff" fill-opacity=".6" font-size="30">412 kB JavaScript</text>
+  </g>
+  <g transform="translate(1100 180)">
+    <rect width="560" height="720" fill="#fff"/>
+    <rect x="40" y="40" width="480" height="140" fill="#1f2bff"/>
+    <rect x="40" y="210" width="380" height="24" fill="#000" fill-opacity=".6"/>
+    <rect x="40" y="250" width="440" height="24" fill="#000" fill-opacity=".6"/>
+    <rect x="40" y="290" width="300" height="24" fill="#000" fill-opacity=".6"/>
+    <rect x="40" y="360" width="480" height="320" fill="#000" fill-opacity=".08"/>
+    <text x="0" y="790" fill="#fff" font-size="40" font-weight="500" letter-spacing="-1">Static HTML and CSS</text>
+    <text x="0" y="845" fill="#fff" fill-opacity=".6" font-size="30">0 kB JavaScript</text>
+  </g>
+</svg>

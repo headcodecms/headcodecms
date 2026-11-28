@@ -1,0 +1,513 @@
+[
+  {
+    "slug": "home",
+    "sections": [
+      {
+        "name": "meta",
+        "data": {
+          "title": "Headcode CMS — Agentic Web CMS built on mstack",
+          "description": "Open-source Rust MCP CMS with embedded Turso, OAuth 2.1, zero-PII invites, and a plain Next.js frontend. Agents edit over MCP, editors review and publish."
+        }
+      },
+      {
+        "name": "home-hero",
+        "data": {
+          "facts": [
+            {
+              "label": "Free and open source"
+            },
+            {
+              "label": "Built on mstack"
+            }
+          ],
+          "title": "You vibe-coded your website. Now give it a *real* CMS.",
+          "description": "Headcode turns your static website into a fast content platform with a small Rust core. Agents edit it over MCP, your team in a simple admin. Every line is yours.",
+          "primaryButton": {
+            "title": "Start in 5 minutes",
+            "url": "/articles/install-headcode",
+            "openInNewWindow": false
+          },
+          "secondaryButton": {
+            "title": "Try the read-only demo",
+            "url": "/articles/try-the-demo",
+            "openInNewWindow": false
+          }
+        }
+      },
+      {
+        "name": "feature-row",
+        "data": {
+          "anchor": "try",
+          "theme": "theme-black",
+          "imageSide": "right",
+          "visual": "try",
+          "tagline": "Try it, read-only",
+          "title": "Look around before you *install* anything.",
+          "text": "The live Headcode demo is open to everyone: the website, /admin, and the MCP server. Connect Claude Code, Codex, OpenCode, Claude, or ChatGPT over OAuth 2.1 with your email. No API key to copy. You see everything and change nothing.",
+          "cta": {
+            "title": "How to try it",
+            "url": "/articles/try-the-demo",
+            "openInNewWindow": false
+          },
+          "showAllFeaturesLink": false
+        }
+      },
+      {
+        "name": "feature-row",
+        "data": {
+          "anchor": "agents",
+          "theme": "theme-gray",
+          "imageSide": "left",
+          "visual": "agents",
+          "tagline": "Made for agents",
+          "title": "First desktop. Then mobile. Now *agents*.",
+          "text": "Every new kind of visitor changed how websites are built. Mobile brought responsive design. Agents need clean text to read and typed tools to work with. Headcode serves every page as Markdown (?md), publishes /llms.txt, and exposes 23 MCP tools plus built-in skills.",
+          "cta": {
+            "title": "Why software moves behind MCP",
+            "url": "/articles/software-is-moving-behind-mcp",
+            "openInNewWindow": false
+          },
+          "showAllFeaturesLink": true
+        }
+      },
+      {
+        "name": "feature-row",
+        "data": {
+          "anchor": "seo",
+          "theme": "theme-white",
+          "imageSide": "right",
+          "visual": "search",
+          "tagline": "SEO and GEO",
+          "title": "Built to be found. By Google and *by AI*.",
+          "text": "Every page ships with clean metadata, canonical URLs, a dynamic sitemap, and Markdown output for assistants. That is what search engines rank and what Claude, ChatGPT, and Perplexity quote when they recommend you.",
+          "cta": {
+            "title": "Explore features",
+            "url": "/features",
+            "openInNewWindow": false
+          },
+          "showAllFeaturesLink": true
+        }
+      },
+      {
+        "name": "feature-row",
+        "data": {
+          "anchor": "publishing",
+          "theme": "theme-gray",
+          "imageSide": "left",
+          "visual": "publish",
+          "tagline": "Team and publishing",
+          "title": "Edit content, *not code*.",
+          "text": "A static site from a coding agent works until the first edit. Every typo fix becomes a commit and a deploy. With Headcode, your team and your agents edit one draft, check the live preview link, and publish once with signed cache revalidation.",
+          "cta": {
+            "title": "Read the publishing guide",
+            "url": "/docs/publishing",
+            "openInNewWindow": false
+          },
+          "showAllFeaturesLink": true
+        }
+      },
+      {
+        "name": "feature-row",
+        "data": {
+          "anchor": "rust",
+          "theme": "theme-white",
+          "imageSide": "right",
+          "visual": "rust",
+          "tagline": "Built in Rust on mstack",
+          "title": "A small core, *written in Rust*.",
+          "text": "Headcode is a single-tenant Rust binary with rmcp and embedded Turso. It boots in ~14 ms, idles at ~8 MB of RAM, verifies every OAuth 2.1 JWT itself without storing PII, validates every write against your Zod JSON Schema, and fits 100+ services on one €4 ARM server.",
+          "cta": {
+            "title": "Inside mstack",
+            "url": "/articles/why-mstack-is-single-tenant-rust",
+            "openInNewWindow": false
+          },
+          "showAllFeaturesLink": true
+        }
+      },
+      {
+        "name": "feature-row",
+        "data": {
+          "anchor": "operations",
+          "theme": "theme-gray",
+          "imageSide": "left",
+          "visual": "ops",
+          "tagline": "Run by your agent",
+          "title": "Skip the dashboards. *Just ask*.",
+          "text": "Connect Uncloud, Hetzner, GitHub, and Vercel CLIs to your coding agent once, with secrets kept safe in 1Password. From then on servers, DNS, backups, and deploys are a conversation — no click-ops dashboards to babysit.",
+          "cta": {
+            "title": "Install Headcode",
+            "url": "/articles/install-headcode",
+            "openInNewWindow": false
+          },
+          "showAllFeaturesLink": true
+        }
+      },
+      {
+        "name": "cta-band",
+        "data": {
+          "title": "Your website deserves a *real* CMS.",
+          "description": "One Rust binary with embedded Turso, a plain Next.js site, and an MCP server your agents already know how to use.",
+          "primaryButton": {
+            "title": "Install Headcode",
+            "url": "/articles/install-headcode",
+            "openInNewWindow": false
+          },
+          "secondaryButton": {
+            "title": "Try the read-only demo",
+            "url": "/articles/try-the-demo",
+            "openInNewWindow": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "slug": "llms",
+    "sections": [
+      {
+        "name": "llms-txt",
+        "data": {
+          "content": "# Headcode CMS\n\n> Headcode CMS is an open-source, single-tenant Rust MCP content platform built on mstack (embedded Turso, Better Auth OAuth 2.1, zero-PII invites) paired with a plain Next.js frontend.\n\n## Summary\n\nHeadcode CMS lets agents draft structured content over MCP (23 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.\n\n## Public Read-Only Demo\n\n- Website: https://v4.headcodecms.com\n- Admin UI (read-only): https://v4.headcodecms.com/admin\n- MCP Server (OAuth 2.1, read-only for visitors): https://v4-api.headcodecms.com/mcp\n\n## Key Links\n\n- [Homepage](/?md): Overview of Headcode CMS and mstack.\n- [Articles](/articles?md): Technical essays and guides.\n- [Try the demo](/articles/try-the-demo?md): Setup commands for Claude Code, Codex, and OpenCode plus example MCP queries and expected responses.\n- [Install Headcode](/articles/install-headcode?md): Local quickstart and production deploy on Uncloud + Vercel.\n- [Documentation](/docs): Installation, MCP auth, publishing, and roles.\n- [Features](/features): Full feature overview.\n\n## Repositories\n\n- Headcode CMS: https://github.com/headcodecms/headcodecms\n- mstack (Rust MCP kit): https://github.com/markustripp/mstack"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "articles/try-the-demo",
+    "sections": [
+      {
+        "name": "article-meta",
+        "data": {
+          "title": "Try Headcode without installing it",
+          "description": "Connect Claude Code, Codex, OpenCode, Claude, or ChatGPT to the live read-only Headcode MCP server over OAuth 2.1 — plus concrete queries and expected responses.",
+          "headline": "Try Headcode without *installing* it",
+          "excerpt": "The public Headcode demo is open to everyone, read-only: the website, /admin, and the live MCP server. Below are the exact CLI commands for Claude Code, Codex, and OpenCode — plus real queries and responses if you just want to read along.",
+          "summary": "Hands-on guide to the read-only Headcode CMS demo at v4.headcodecms.com and v4-api.headcodecms.com/mcp, including setup commands for Claude Code, Codex, and OpenCode and four real MCP calls with expected responses.",
+          "cover": "Try the *demo*",
+          "tag": "headcode",
+          "author": "markus-tripp",
+          "publishedAt": 1795860000000,
+          "readingTime": "8",
+          "featured": true
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "Most CMS demos are either a marketing video or a sandbox that wipes itself every hour. Ours is the real thing.\n\nThe live Headcode CMS demo at [v4.headcodecms.com](https://v4.headcodecms.com) runs the exact same single-tenant Rust backend and Next.js frontend you get when you clone the repository. Anyone can inspect the website, sign into `/admin`, and connect their AI client to the MCP server. The only difference is permissions: visitors can read everything live and change nothing.\n\n## What you need\n\n- **For the website:** nothing. Open [v4.headcodecms.com](https://v4.headcodecms.com), append `?md` to any page for Markdown, or inspect [/llms.txt](https://v4.headcodecms.com/llms.txt).\n- **For `/admin` and the MCP server:** your email address for a one-time magic link over OAuth 2.1. No API key to generate, no token to paste into a config file.\n\nYour email address is used only to sign you in via our shared Better Auth service. No newsletter, no marketing emails, and we never share or sell it. The Headcode backend itself is **zero-PII**: it only verifies the signed JWT and sees an opaque `sub` identifier, never your email.\n\n## 1. Connect your CLI agent (Claude Code, Codex, OpenCode)\n\nEvery Headcode backend exposes a Streamable HTTP MCP endpoint with OAuth 2.1 Protected Resource Metadata (`/.well-known/oauth-protected-resource`). Your client discovers the auth server automatically, opens your browser for magic-link sign-in, asks for consent, and stores a scoped access token.\n\nThe live read-only MCP endpoint is:\n\n```text\nhttps://v4-api.headcodecms.com/mcp\n```"
+        }
+      },
+      {
+        "name": "snippet",
+        "data": {
+          "title": "Add the read-only MCP server in one step",
+          "description": "Pick your CLI harness below. After running the command, complete the one-time OAuth 2.1 browser sign-in with your email.",
+          "tabs": [
+            {
+              "value": "claude-code",
+              "label": "Claude Code",
+              "command": "claude mcp add --transport http headcode-demo https://v4-api.headcodecms.com/mcp\n# Then inside Claude Code, run /mcp and choose Authenticate"
+            },
+            {
+              "value": "codex",
+              "label": "Codex",
+              "command": "codex mcp add headcode-demo --url https://v4-api.headcodecms.com/mcp\ncodex mcp login headcode-demo"
+            },
+            {
+              "value": "opencode",
+              "label": "OpenCode",
+              "command": "opencode mcp add --global headcode-demo --url https://v4-api.headcodecms.com/mcp\nopencode mcp auth headcode-demo"
+            }
+          ]
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "### Web & desktop clients (Claude, ChatGPT, Grok)\n\n- **Claude (web & desktop):** open **Customize → Connectors → Add custom connector**, name it `Headcode Demo`, paste `https://v4-api.headcodecms.com/mcp`, and click **Connect**.\n- **ChatGPT:** enable **Developer mode** if needed, choose **Add custom MCP server**, paste `https://v4-api.headcodecms.com/mcp`, pick **OAuth**, and sign in with your email.\n- **Grok:** open **Connectors → New connector → Custom**, paste `https://v4-api.headcodecms.com/mcp`, and complete OAuth sign-in.\n\n## 2. Four real MCP queries — and what comes back\n\nEven if you do not want to connect an assistant right now, here are four concrete prompts you can send to the read-only demo server, the exact MCP tool your agent calls, and the real response Headcode returns.\n\n### Query 1: List all published entries\n\n**Prompt:** *\"Which pages and entries are currently live in the Headcode demo?\"*  \n**Tool call:** `entries_list({ \"version\": \"live\" })`"
+        }
+      },
+      {
+        "name": "code",
+        "data": {
+          "filename": "Expected MCP response · entries_list(version: \"live\")",
+          "language": "json",
+          "code": "{\n  \"entries\": [\n    { \"slug\": \"home\", \"section_count\": 9, \"updated_by\": \"seed\" },\n    { \"slug\": \"docs\", \"section_count\": 11, \"updated_by\": \"seed\" },\n    { \"slug\": \"pricing\", \"section_count\": 4, \"updated_by\": \"seed\" },\n    { \"slug\": \"header\", \"section_count\": 1, \"updated_by\": \"seed\" },\n    { \"slug\": \"footer\", \"section_count\": 1, \"updated_by\": \"seed\" },\n    { \"slug\": \"llms\", \"section_count\": 1, \"updated_by\": \"seed\" },\n    { \"slug\": \"blog/field-notes-from-headcode\", \"section_count\": 4, \"updated_by\": \"seed\" },\n    { \"slug\": \"pages/general-page-headcode\", \"section_count\": 3, \"updated_by\": \"seed\" }\n  ]\n}"
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "### Query 2: Read the live homepage structure\n\n**Prompt:** *\"Read the live home page from Headcode and summarize its sections.\"*  \n**Tool call:** `entry_get({ \"slug\": \"home\", \"version\": \"live\" })`"
+        }
+      },
+      {
+        "name": "code",
+        "data": {
+          "filename": "Expected MCP response · entry_get(slug: \"home\", version: \"live\")",
+          "language": "json",
+          "code": "{\n  \"slug\": \"home\",\n  \"version\": \"live\",\n  \"sections\": [\n    {\n      \"name\": \"meta\",\n      \"data\": {\n        \"title\": \"Headcode CMS v4 - Agentic Web CMS\",\n        \"description\": \"Single-tenant Rust MCP CMS built on mstack...\"\n      }\n    },\n    {\n      \"name\": \"hero\",\n      \"data\": {\n        \"eyebrow\": \"Version 4 · Built on mstack\",\n        \"title\": \"Agentic Web CMS\",\n        \"primaryButton\": { \"title\": \"Getting Started\", \"url\": \"/docs\" },\n        \"secondaryButton\": { \"title\": \"Open Admin\", \"url\": \"/admin\" }\n      }\n    },\n    {\n      \"name\": \"logos\",\n      \"data\": {\n        \"eyebrow\": \"Built with\",\n        \"items\": [\"Rust\", \"Turso\", \"MCP\", \"Next.js\", \"Vercel\", \"shadcn/ui\"]\n      }\n    }\n    // ...5 image-text feature rows + 1 rich text section\n  ]\n}"
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "### Query 3: Inspect the JSON Schema before drafting\n\n**Prompt:** *\"Which section types does this site allow, and what fields does the hero section have?\"*  \n**Tool call:** `schema_get({})`\n\nEvery Headcode site compiles its TypeScript Zod definitions (`headcode/sections.ts`) into JSON Schema. Agents read `schema_get` once so they never guess field names, enum values, or character limits:"
+        }
+      },
+      {
+        "name": "code",
+        "data": {
+          "filename": "Expected MCP response · schema_get() (excerpt)",
+          "language": "json",
+          "code": "{\n  \"globals\": [\n    { \"slug\": \"home\", \"path\": \"/\", \"sections\": [\"meta\", \"hero\", \"logos\", \"image-text\", \"image\", \"text\"] },\n    { \"slug\": \"docs\", \"path\": \"/docs\", \"sections\": [\"meta\", \"hero\", \"snippet\", \"image-text\", \"code\", \"text\"] },\n    { \"slug\": \"pricing\", \"path\": \"/pricing\", \"sections\": [\"meta\", \"hero\", \"plans\", \"text\"] }\n  ],\n  \"collections\": [\n    { \"slug\": \"blog\", \"sections\": [\"blog-meta\", \"hero\", \"image\", \"text\", \"image-text\"] },\n    { \"slug\": \"pages\", \"sections\": [\"meta\", \"hero\", \"text\", \"image-text\", \"image\"] }\n  ],\n  \"sections\": {\n    \"hero\": {\n      \"title\": \"Hero\",\n      \"properties\": {\n        \"eyebrow\": { \"type\": \"string\" },\n        \"title\": { \"type\": \"string\" },\n        \"description\": { \"type\": \"string\" },\n        \"primaryButton\": { \"type\": \"object\" },\n        \"secondaryButton\": { \"type\": \"object\" }\n      }\n    }\n  }\n}"
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "### Query 4: Try to change or delete something (access control in action)\n\n**Prompt:** *\"Delete the pricing page in Headcode.\"*  \n**Tool call:** `entry_delete({ \"slug\": \"pricing\", \"version\": \"draft\" })`\n\nGo ahead and try it. Your signed-in account has no member role on the demo, so your agent inherits the exact same read-only boundary. The Rust backend rejects the call before touching Turso:"
+        }
+      },
+      {
+        "name": "code",
+        "data": {
+          "filename": "Expected MCP error · entry_delete() as non-member",
+          "language": "text",
+          "code": "MCP error -32602: Only members can delete entries. An admin can create a one-time invite with invite_create."
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "That is the exact same check that protects your own production site. Access control lives inside the Rust MCP backend on every single tool call — never in a system prompt.\n\n> An agent never has more rights than the person who connected it.\n\n## 3. Ready to run your own writable instance?\n\nOn your own Headcode installation, you redeem the first one-time admin invite, and from that moment on your agent can draft entries, inspect diffs, generate rotatable preview links, upload media, and publish live updates with automatic Vercel cache revalidation.\n\n---\n\nNext: follow [Install Headcode CMS in five minutes](/articles/install-headcode) or browse the [full documentation](/docs)."
+        }
+      }
+    ]
+  },
+  {
+    "slug": "articles/install-headcode",
+    "sections": [
+      {
+        "name": "article-meta",
+        "data": {
+          "title": "Install Headcode CMS in five minutes",
+          "description": "Run the single-tenant Rust MCP backend with embedded Turso and the plain Next.js starter locally, connect your AI over OAuth 2.1, and deploy to Uncloud + Vercel.",
+          "headline": "Install Headcode in *five minutes*",
+          "excerpt": "No Docker, no Postgres cluster, no cloud account required to start. Clone the repo, boot the Rust backend and Next.js site locally, seed the schema, and deploy to a €4 ARM server + Vercel when ready.",
+          "summary": "Step-by-step installation guide for Headcode CMS: local development with embedded Turso, JSON Schema export and zero-PII admin invites, MCP client setup, and production deployment on Uncloud + Vercel.",
+          "cover": "Install *Headcode*",
+          "tag": "headcode",
+          "author": "markus-tripp",
+          "publishedAt": 1795856400000,
+          "readingTime": "6",
+          "featured": false
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "Headcode CMS is intentionally split into two small, independent pieces:\n\n1. **`apps/backend`** — a single-tenant Rust MCP server built on [mstack](https://github.com/markustripp/mstack) using `axum`, `rmcp`, and native embedded `turso`. No external database server, ~14 ms boot time, ~8 MB of RAM.\n2. **`apps/base`** (or your own Next.js site like `apps/www`) — a plain Next.js app with typed Zod sections in `headcode/sections.ts`, a built-in `/admin` UI, and instant cache revalidation on publish.\n\n## Prerequisites\n\n- **Node.js** + **pnpm** for the Next.js site\n- **Rust** (`rustup`) for the single-tenant backend\n\n## 1. Clone and run locally\n\nClone `main` and start both the Rust backend (`:3080`) and the Next.js starter (`:3082`):"
+        }
+      },
+      {
+        "name": "snippet",
+        "data": {
+          "title": "Start Headcode CMS locally",
+          "description": "Runs the Rust MCP backend on localhost:3080 (with embedded Turso) and the Next.js starter on localhost:3082.",
+          "tabs": [
+            {
+              "value": "dev",
+              "label": "Clone & dev",
+              "command": "git clone https://github.com/headcodecms/headcodecms.git\ncd headcodecms\npnpm install\npnpm dev"
+            },
+            {
+              "value": "bootstrap",
+              "label": "Schema, seed & invite",
+              "command": "pnpm --dir apps/base schema\ncd apps/backend\ncargo run -- schema ../base/headcode.schema.json\ncargo run -- seed ../base/headcode.seed.json\ncargo run -- invite create admin \"Owner\""
+            },
+            {
+              "value": "revalidate",
+              "label": "Signed revalidation",
+              "command": "echo \"HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)\" >> apps/base/.env.local\ncd apps/backend\nHEADCODE_REVALIDATE_SECRET=\"$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)\" \\\n  cargo run -- site http://localhost:3082/api/revalidate"
+            }
+          ]
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "## 2. Claim your first zero-PII admin invite\n\nThe `invite create admin \"Owner\"` command prints a one-time link:\n\n```text\nhttp://localhost:3082/admin?invite=<one-time-token>\n```\n\nOpen that link in your browser, sign in with Better Auth, and Headcode hashes and redeems the token — mapping your verified `(iss, sub)` identity to the `admin` role without ever storing your email address inside the CMS database.\n\nOn first boot in production (when no member exists yet), the backend also automatically writes a 24-hour bootstrap invite file (`0600`) to `/data/bootstrap-invite.txt` and deletes it as soon as it is redeemed.\n\n## 3. Connect your AI over MCP\n\nPoint Claude Code, Codex, or OpenCode at `http://localhost:3080/mcp` (or your deployed domain `https://cms.yourdomain.com/mcp`):"
+        }
+      },
+      {
+        "name": "snippet",
+        "data": {
+          "title": "Connect your local or deployed MCP server",
+          "description": "Replace the URL with your deployed domain when you move to production.",
+          "tabs": [
+            {
+              "value": "opencode",
+              "label": "OpenCode",
+              "command": "opencode mcp add --global headcode --url http://localhost:3080/mcp\nopencode mcp auth headcode"
+            },
+            {
+              "value": "claude-code",
+              "label": "Claude Code",
+              "command": "claude mcp add --transport http headcode http://localhost:3080/mcp"
+            },
+            {
+              "value": "codex",
+              "label": "Codex",
+              "command": "codex mcp add headcode --url http://localhost:3080/mcp\ncodex mcp login headcode"
+            }
+          ]
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "Once authenticated, your agent has access to all **23 MCP tools** (`schema_get`, `entries_list`, `entry_get`, `entry_update`, `publish`, `preview_link`, `rollback`, `invite_create`, `backup_snapshot`, and more) plus the **3 shipped MCP skills** (`editorial`, `publish`, `admin`).\n\n## 4. Deploy to production (Uncloud + Vercel)\n\nOur recommended production setup keeps operations tiny and bills predictable:\n\n- **Backend + shared Better Auth:** one €4/month ARM64 VPS (for example Hetzner `cax11`) running [Uncloud](https://uncloud.run). Uncloud handles Caddy HTTPS and WireGuard networking in ~70 MiB of RAM; Headcode itself uses ~8 MiB.\n- **Frontend:** deploy `apps/base` (or your custom site app) to **Vercel**. Live pages read from `HEADCODE_URL/live` with Next.js `'use cache'`, images load from `HEADCODE_URL/media/**` via Vercel Image Optimization, and every publish fires an HMAC-signed `POST /api/revalidate`."
+        }
+      },
+      {
+        "name": "snippet",
+        "data": {
+          "title": "Deploy the backend container",
+          "description": "Use the bundled auth profile for a standalone single-site setup, or omit it to share one mstack-auth service across your cluster.",
+          "tabs": [
+            {
+              "value": "uncloud",
+              "label": "Uncloud (shared auth)",
+              "command": "uc deploy -f compose.yaml"
+            },
+            {
+              "value": "compose",
+              "label": "Docker Compose (with auth)",
+              "command": "docker compose --profile with-auth up -d"
+            },
+            {
+              "value": "smoke",
+              "label": "Verify deploy",
+              "command": "node apps/backend/scripts/smoke.mjs https://cms.yourdomain.com/mcp"
+            }
+          ]
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "---\n\nWant to inspect a running instance first? [Try the read-only Headcode demo](/articles/try-the-demo), or read [why Headcode moved to single-tenant Rust on mstack](/articles/why-mstack-is-single-tenant-rust)."
+        }
+      }
+    ]
+  },
+  {
+    "slug": "articles/three-roles-in-an-ai-company",
+    "sections": [
+      {
+        "name": "article-meta",
+        "data": {
+          "title": "The three roles every company will need in the age of agents",
+          "description": "Companies are shifting from interconnected software silos to goal-oriented agent workflows. Hierarchies flatten into decision makers, domain experts, and AI infrastructure experts.",
+          "headline": "The *three roles* every company will need",
+          "excerpt": "Companies are shifting from interconnected software silos to goal-oriented agent workflows. Hierarchies flatten into decision makers, domain experts, and AI infrastructure experts.",
+          "summary": "When agents get safe access to every company system via CLI and MCP, layered software handoffs collapse into three core roles: decision makers, domain experts, and AI infrastructure experts.",
+          "cover": "Three *roles*",
+          "tag": "perspectives",
+          "author": "markus-tripp",
+          "publishedAt": 1795852800000,
+          "readingTime": "6",
+          "featured": false
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "For twenty-five years, I have watched companies build the same kind of software landscape: an ERP in one corner, a CRM in another, a DAM for product media, an e-commerce store in front, and dozens of fragile scripts holding them together. Around those systems grew layers of coordination — analysts pulling spreadsheets, project managers chasing status updates, IT queues for every new report.\n\nAgents break that assumption. When you give AI agents safe, structured access to every system through CLIs and MCP servers, you no longer design work around interconnected software silos. You design goal-oriented workflows with humans in the loop — and organizational hierarchies flatten into three clear roles.\n\n## From interconnected systems to goal-oriented workflows\n\nTraditional enterprise IT optimizes for integration diagrams: System A pushes XML to System B every night, someone checks a dashboard at 9 a.m., and if a rule changes, an agency bills four weeks for a new connector. I have built and maintained those pipelines across Java Enterprise, SAP Business ByDesign, Shopify Plus, and enterprise DAM platforms. They work until the business changes faster than the integration backlog.\n\nGoal-oriented workflows flip the direction. Instead of hardcoding every step between five tools, you expose each system's capabilities cleanly through an MCP server or a CLI with strict permissions. Then you define the outcome, let an agent gather the facts across systems, prepare the actions, and pause for human approval where judgment or accountability matters.\n\nThat only works if agents can actually reach the systems — not through brittle browser scraping, and not with shared admin passwords, but through typed tools, short-lived tokens, and clear access boundaries. Once that foundation exists, the middle layers of manual data shuffling start to disappear.\n\n## 1. Decision Makers\n\nC-level leaders and department heads used to wait days or weeks for a custom BI view. Someone in controlling exported three tables, reconciled numbers in Excel, and mailed a slide deck that was already stale by Friday.\n\nIn an agent-enabled company, decision makers talk directly to live company data inside the tools they already open every day — Claude, ChatGPT, or Slack. They ask for margin trends by region, compare supplier delays against current inventory, and get interactive charts and ad-hoc tables generated on the spot. The value of this role is not assembling reports. It is asking the right question and owning the call.\n\n## 2. Domain Experts\n\nAI models know textbook accounting, logistics, and marketing. They do not know why your second-largest supplier always splits shipments in November, which customs exception stalls freight at the border, or how your sales team prices a rush order for a twenty-year client.\n\nThink of a finance veteran at a freight forwarding company. That person combines decades of craft in finance with deep institutional memory of how that specific business actually runs — the workflows, the carriers, the edge cases that never made it into a manual.\n\nDomain experts do not disappear in the age of agents. They become far more valuable. They are the people who define what a good workflow looks like, spot when an agent's proposal misses a real-world constraint, and act as the human in the loop on high-stakes decisions. One strong domain expert backed by well-wired agents can now cover ground that previously took an entire department of coordinators.\n\n## 3. AI Infrastructure Experts\n\nDecision makers and domain experts should never have to think about OAuth 2.1, JWKS token verification, database backups, or container isolation. Someone has to build and operate the floor they stand on.\n\nThat is the third role — the AI Infrastructure Expert. Their job is concrete:\n\n- **Expose internal systems cleanly** as fast, well-typed MCP servers and CLIs so agents can work reliably without guessing.\n- **Enforce security and access control** with short-lived tokens, role checks, audit logs, and zero-PII service boundaries so an agent never exceeds the rights of the person invoking it.\n- **Keep ownership and cost under control** through self-hostable, lean infrastructure instead of sprawling SaaS subscriptions and runaway cloud bills.\n- **Maintain reliability across the stack** — observability, backups, fast CVE patching, and clean separation between deterministic backend jobs and LLM orchestration.\n\nThis role does not always sit on the company payroll full time. Many mid-sized companies will pair one internal AI lead with external specialists, agencies, or independent architects who bring battle-tested blueprints from other industries. That is exactly where I see my own future — and why I am building [mstack](/articles/why-mstack-is-single-tenant-rust) and Headcode CMS in the open.\n\n> Decision makers set direction. Domain experts hold reality. AI infrastructure experts make it safe for agents to connect the two.\n\n## Why hierarchies flatten so quickly\n\nMiddle layers exist largely to translate between people and rigid software: turning executive questions into tickets, copying numbers between dashboards, checking whether a form was filled out in the right order. When agents handle the translation and domain experts review the exceptions, organizations need far fewer layers between strategy and execution.\n\nThe transition will not happen overnight, and legacy systems will not vanish in a quarter. Companies that start now — putting one real system behind a clean MCP server, pairing one domain expert with an agent workflow, and measuring the result — will feel the difference long before the rest of their industry finishes debating AI strategy decks.\n\n---\n\nIf you want to see what that infrastructure layer looks like in practice, read [Traditional web apps are fading behind MCP](/articles/software-is-moving-behind-mcp) or dig into the Rust stack behind [mstack](/articles/why-mstack-is-single-tenant-rust)."
+        }
+      }
+    ]
+  },
+  {
+    "slug": "articles/why-mstack-is-single-tenant-rust",
+    "sections": [
+      {
+        "name": "article-meta",
+        "data": {
+          "title": "One binary, one database file, 8 MB of RAM: why I built mstack",
+          "description": "Why Headcode v4 dropped shared Postgres clusters for single-tenant Rust MCP services with embedded Turso, copy-own-adapt modules, and Uncloud.",
+          "headline": "One binary, one *database* file, 8 MB of RAM",
+          "excerpt": "Why Headcode v4 dropped shared Postgres clusters for single-tenant Rust MCP services with embedded Turso, copy-own-adapt modules, and Uncloud.",
+          "summary": "Headcode CMS v4 moved onto mstack: a single-tenant Rust MCP stack using rmcp, embedded Turso, zero-PII Better Auth, and Uncloud. Services boot in ~14 ms, idle at ~7–8 MiB of RAM, and let one €4 ARM server host 100+ isolated internal MCP backends.",
+          "cover": "Inside *mstack*",
+          "tag": "mstack",
+          "author": "markus-tripp",
+          "publishedAt": 1795780800000,
+          "readingTime": "7",
+          "featured": false
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "When I built version 3 of Headcode CMS, I followed the architecture almost every SaaS engineer reaches for by default: one multi-tenant Rust backend sitting in front of a shared Postgres database, every route scoped with `/p/<project>/mcp`, every query filtered by a project ID. It worked. It also carried weight I kept questioning.\n\nFor version 4, I stripped the stack down to the simplest thing that could possibly scale — and extracted the foundation into [mstack](https://github.com/markustripp/mstack), an open-source Rust MCP kit. One binary, one embedded Turso database file, roughly 8 MB of RAM, and a ~14 ms boot time. Here is why single-tenant beats shared clusters for agent backends.\n\n## The hidden tax of multi-tenant MCP servers\n\nA shared Postgres cluster sounds neat on paper until you operate real internal services for companies and agencies:\n\n- **Blast radius in every query.** Forget one `WHERE project_id = ?` clause and tenant A reads tenant B's data. When AI agents generate queries and call tools all day, structural isolation beats discipline.\n- **Network hops and cold starts.** Even a fast Rust function waits on database handshakes and region latency. In our v3 tests, putting functions in one region and Postgres in another pushed a single MCP call to around a second.\n- **Heavy orchestration overhead.** Kubernetes or full PaaS stacks easily burn 1–2 GB of RAM before your first service answers a single request.\n\nMost internal MCP services — a CMS, a supplier lookup tool, an invoicing bridge, a reporting service — do not have 100 tables or 100 million rows. Treating every one of them like a hyperscale multi-tenant cluster is classic over-engineering.\n\n## What single-tenant on mstack looks like\n\nIn `mstack`, every service or website gets its own tiny container and its own embedded `turso 0.9` database file — the Rust rewrite of SQLite with MVCC (`BEGIN CONCURRENT`) and online `VACUUM INTO` snapshots. There is no `tenant_id`, no `project_id`, and no external database cluster to wire up. Routes are simply `/mcp` and `/health`.\n\nWhat that delivers in production:\n\n- **~14 ms startup**, including running schema migrations.\n- **~7–8 MiB of RAM** per running service.\n- **~70 MiB total overhead** for Uncloud (Caddy HTTPS + WireGuard mesh) on the host.\n- **100+ isolated internal MCP services** comfortably fitting on a single €4 ARM64 server.\n\nBackups stop being cluster surgery: run an online `VACUUM INTO` snapshot and push the encrypted file with `restic` to S3. Need to move a busy service to a bigger server? Move one container and one `.db` file across the Uncloud WireGuard mesh with zero DNS propagation wait.\n\n## Copy, own, adapt — the shadcn/ui model for backends\n\nI do not want `mstack` to become a black-box framework crate that traps you behind clever traits and macros. I prefer the philosophy popularized by `shadcn/ui`: plain, readable code you own directly in your repository.\n\n`mstack` ships small Rust modules in a registry (`mcp.rs`, `auth.rs`, `db.rs`, `events.rs`, `members.rs`, `skills.rs`, `storage.rs`). When your coding agent scaffolds a new service, it copies those files straight into `src/kit/` and records their versions in `mstack.json`.\n\n- Plain functions and structs — add a trait only when a second implementation exists.\n- No repository abstraction layer; SQL sits right next to the handler that uses it.\n- No `unwrap()` or `expect()` on request paths.\n- Built on `rmcp 3.11`, the official Rust SDK for MCP, including built-in MCP Skills (`skills-fs`) with SHA-256 verification.\n\nBecause coding agents can read every line of `src/kit/` without digging into hidden crates, they debug faster and over-engineer far less.\n\n## Zero-PII auth and a clean workflow boundary\n\nAuthentication stays out of the individual services. One shared Better Auth instance (`services/auth`) handles magic links, OAuth 2.1, dynamic client registration, and SSO when needed. Every `mstack` service verifies short-lived RFC 9068 JWTs via multi-issuer JWKS and stores only the opaque `sub` ID — never email addresses or user profiles.\n\nWe also drew a hard boundary for background work: deterministic, service-local jobs (bulk imports, exports, backups, re-indexing) belong inside the MCP service as **MCP Tasks** backed by its own Turso database. Cross-service or LLM-driven workflows belong outside, in the calling agent or orchestrator, triggered via HMAC-signed webhooks from the service's transactional outbox table.\n\n> Always pick the simplest architecture that scales. One binary and one database file per service eliminate whole categories of operational and security failure.\n\n## The honest trade-offs\n\nSingle-tenant embedded databases are not magic. They make two explicit trade-offs:\n\n- **1–2 seconds of container swap on deploys.** A single-writer embedded DB uses stop-first restarts (`SIGTERM` + ~14 ms boot). For cached frontends like Next.js, visitors never notice; for hard zero-millisecond write streams, you would pick a different database.\n- **Not for massive single-service datasets.** If one service genuinely needs 100+ tables, 100 million rows, or Postgres-specific extensions, use Postgres. For the other 90% of internal MCP backends, an embedded file wins on speed, isolation, and cost.\n\n---\n\nHeadcode CMS is the first full production app built on `mstack`. Explore the [mstack repository on GitHub](https://github.com/markustripp/mstack) or follow [Install Headcode in five minutes](/articles/install-headcode)."
+        }
+      }
+    ]
+  },
+  {
+    "slug": "articles/software-is-moving-behind-mcp",
+    "sections": [
+      {
+        "name": "article-meta",
+        "data": {
+          "title": "Traditional web apps are fading behind MCP",
+          "description": "Most business software exists as forms and dashboards only because humans had to click through it. As agents take over the interface, self-hosted MCP backends and access control become the real product.",
+          "headline": "Web apps are fading behind *MCP*",
+          "excerpt": "Most business software exists as forms and dashboards only because humans had to click through it. As agents take over the interface, self-hosted MCP backends and access control become the real product.",
+          "summary": "Over the next few years, a large share of internal and SaaS web apps will dissolve into chat and agent interfaces like Claude, ChatGPT, and Slack. What stays valuable is the data and action layer underneath.",
+          "cover": "Behind *MCP*",
+          "tag": "infrastructure",
+          "author": "markus-tripp",
+          "publishedAt": 1795694400000,
+          "readingTime": "6",
+          "featured": false
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "Most business web applications exist for one reason: humans needed forms, filters, and dashboards to read and write a database. Think about how much engineering time goes into building table pagination, modal dialogs, CSV export buttons, and role-specific views that three people open once a month.\n\nOver the next few years, a large portion of that software will be rewritten — not as prettier web dashboards, but as fast, secure backend services exposed over MCP and CLIs. The user interface is moving into the agent surfaces people already live in.\n\n## Why the dashboard stops being the default\n\nLook at how someone actually analyzes numbers today when an AI client is connected to real company data. Instead of clicking through five screens in an ERP or analytics portal, they ask Claude, ChatGPT, Slack, or a custom bot: compare Q3 margins by supplier, flag orders delayed more than four days, and plot the trend.\n\nThe assistant calls the underlying MCP tools, pulls live structured data, and renders an interactive bar chart or diagram on the fly — tailored to the exact question asked ten seconds ago. Nobody filed a frontend ticket. Nobody waited for a sprint review.\n\nHuman web UIs will not vanish overnight. Public websites, e-commerce storefronts, and focused editorial views like Headcode's `/admin` still matter whenever a person wants to scan visually or review a preview. What fades away is the sprawling forest of repetitive CRUD screens built purely as wrappers around internal data.\n\n## What becomes the real moat underneath\n\nWhen the frontend thins out, the backend stops being an afterthought. Every shortcut teams used to hide behind a slow admin UI suddenly sits directly in front of autonomous agents. Five properties become non-negotiable:\n\n- **Self-control and own data.** Companies will not hand core operational records to ten closed SaaS black boxes once agents need cross-system context. Self-hosting and clean data ownership move from nice-to-have to strategic requirement.\n- **Short-lived tokens and OAuth 2.1.** Pasting long-lived admin API keys into agent config files is a breach waiting to happen. Clients must authenticate as real users via OAuth 2.1 with scoped, short-lived tokens.\n- **Strict, per-call access control.** Every tool call has to verify who is asking and what they are allowed to touch — enforced inside the backend, never trusted to a prompt.\n- **Schema validation on every write.** Agents are fast and confident, even when they misread a field. Validating every payload against a strict schema keeps bad data out before it commits.\n- **Low latency and tiny footprint.** An agent workflow might make ten or twenty tool calls in a single turn. Millisecond response times and single-digit megabytes of RAM change what feels instantaneous.\n\n## MCP and CLI: two doors to the same capabilities\n\nYou do not have to force every problem through one protocol. In practice, two interfaces cover almost every agentic workflow:\n\n- **CLIs** shine on local machines and developer or ops tasks — running git, deploying containers with Uncloud (`uc`), provisioning servers with `hcloud`, or triggering builds.\n- **MCP servers** shine whenever remote, multi-user, browser, or chat clients (Claude, ChatGPT, Slack, OpenCode, or orchestrators) need typed tool discovery, OAuth 2.1 sign-in, and built-in skills without shell access.\n\nHeadcode CMS uses both: a Rust CLI for bootstrapping schemas, seeds, and invites on the server, and a Streamable HTTP MCP server with 23 tools and built-in skills for everyday editorial and agent work.\n\n> Traditional apps put the logic behind buttons. Agent-native systems put the logic behind typed tools and clear permissions — and let the interface adapt to the question.\n\n## Start with one real service\n\nRewriting everything at once is how enterprise modernization projects stall for three years. The pragmatic way is the opposite: pick one high-friction surface — your website content, a catalog sync, or an internal reporting store — wrap it in a small, self-hosted MCP backend with proper OAuth 2.1, and connect one real team member's AI client.\n\nOnce a domain expert watches an agent answer a real business question in seconds without touching a legacy dashboard, the roadmap writes itself.\n\n---\n\nSee this architecture running live on our [read-only Headcode demo](/articles/try-the-demo), or read how this shift reshapes organizations in [The three roles every company will need](/articles/three-roles-in-an-ai-company)."
+        }
+      }
+    ]
+  },
+  {
+    "slug": "articles/which-cms",
+    "sections": [
+      {
+        "name": "article-meta",
+        "data": {
+          "title": "No CMS, a simple CMS or an enterprise platform?",
+          "description": "With AI, not every website needs a CMS. How to tell honestly whether your site needs no CMS, Headcode, or an enterprise content platform.",
+          "headline": "No CMS, a *simple* CMS or an enterprise platform?",
+          "excerpt": "With AI, not every website needs a CMS. How to tell what yours needs, and when to move up a level.",
+          "summary": "Coding agents made code-only websites viable again. A three-question test for choosing honestly between no CMS, Headcode, and an enterprise content platform.",
+          "cover": "Which *CMS?*",
+          "tag": "perspectives",
+          "author": "markus-tripp",
+          "publishedAt": 1795608000000,
+          "readingTime": "6",
+          "featured": false
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "For twenty years, I helped publishers and brands choose and customize content platforms. The question was always *which* CMS. Nobody asked *whether*. A website without a CMS meant a developer for every comma.\n\nAI changed that. A coding agent edits a website as easily as it builds one. So today there are three honest answers, not one: no CMS, a simple CMS, or an enterprise platform. Here is how I tell them apart.\n\n## No CMS: the agent maintains the site\n\nYou prompted your website, and you keep prompting it. A new opening time, a new project in the portfolio, a price change: you ask your coding agent, it changes the code, and the change is deployed. The content lives in the code, and that is fine.\n\nThis works well when:\n\n- one person changes the site, and that person works with a coding agent anyway\n- content changes a few times a month, not every day\n- a landing page, a portfolio, an event or a personal site, not a publication\n\nDon't add a CMS just because websites used to have one. Fewer moving parts means fewer things that break.\n\n## A simple CMS: when more people and agents edit\n\nThe signs that you have outgrown \"no CMS\" are easy to spot:\n\n- Someone on your team should change text, and they don't use a coding agent.\n- Every typo fix is a commit and a deploy, and after a few weeks nobody knows which version is live.\n- You want to look at changes before visitors do, or send a preview to a client.\n- Several agents and people edit at the same time.\n- You publish articles every week, with images, authors and search descriptions.\n\nThis is where Headcode fits. Content leaves the code and goes into an embedded Turso database, with typed sections defined in your repo. Your team edits in a small admin, your agents edit the same draft over MCP, and you publish once. Pages, articles, images, SEO, a few editors. No more, on purpose.\n\nHeadcode runs on the stack you already own: plain Next.js for the site, one single-tenant Rust binary on `mstack` underneath. It is MIT open source and runs on your laptop, on Uncloud + Vercel, or 100% self-hosted.\n\n> Pick the simplest setup that solves the problem. You can always add more later. Taking complexity out again is much harder.\n\n## An enterprise platform: when the organization is the hard part\n\nI built these platforms for most of my career, and they are worth their price when you need them. You need one when the content is not the hard part, but the organization around it:\n\n- approval chains with legal, brand and regional teams\n- dozens of editors, many languages and translation workflows\n- content that also goes to print, apps and partner channels\n- a hundred integrations into commerce, CRM and marketing tools\n- audits, compliance and contracts with service levels\n\nIf that sounds like your company, a simple CMS will frustrate you within months. Talk to people who build enterprise platforms. I'm happy to tell you if you are one of them.\n\n## Three questions to decide\n\n1. **Who changes the content?** Only you with your agent: no CMS. A small team and its agents: a simple CMS. Departments with their own rules: enterprise.\n2. **How often?** A few times a month is fine in code. Every week, with people who are not developers, needs a draft and a publish button.\n3. **What happens if a wrong change goes live?** If the answer is \"I fix it in a minute\", keep it simple. If the answer is \"a lawyer calls\", you need approvals.\n\n---\n\nMost websites I see today are in the first two groups. If yours has just moved from the first to the second, [install Headcode in five minutes](/articles/install-headcode) or explore the [features](/features)."
+        }
+      }
+    ]
+  }
+]

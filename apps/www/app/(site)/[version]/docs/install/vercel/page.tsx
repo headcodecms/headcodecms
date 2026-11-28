@@ -1,0 +1,111 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+import { Code } from "@/components/docs/code"
+import { Command } from "@/components/docs/command"
+import { DocsPage, Note } from "@/components/docs/docs-page"
+import { mstackRepoUrl, readmeUrl } from "@/lib/docs"
+
+export const metadata: Metadata = {
+  title: "Uncloud & Vercel · Headcode CMS",
+  description:
+    "Deploy the single-tenant Headcode Rust backend on a €4 ARM64 server with Uncloud and the Next.js site on Vercel.",
+}
+
+const prompt = `Use skills/headcode-init/SKILL.md from github.com/headcodecms/headcodecms.
+Deploy the Rust backend to my Uncloud cluster at cms.mywebsite.com (reuse existing auth service if present,
+otherwise deploy auth at auth.mywebsite.com), deploy apps/base to Vercel at mywebsite.com,
+wire HEADCODE_REVALIDATE_SECRET, push schema + seed, and run smoke.mjs.`
+
+export default function Page() {
+  return (
+    <DocsPage
+      href="/docs/install/vercel"
+      title={
+        <>
+          Uncloud <em>&amp;</em> Vercel
+        </>
+      }
+      lead="Our recommended production split: your single-tenant Rust backend and embedded Turso on a small ARM64 server with Uncloud, and your cached Next.js frontend globally on Vercel."
+    >
+      <h2>What runs where</h2>
+      <ul>
+        <li>
+          <strong>Backend on Uncloud (<code>cms.mywebsite.com</code>)</strong>: one Rust container (~8 MB RAM) with a
+          persistent <code>/data</code> volume for embedded Turso and <code>/media</code>. Uncloud handles Caddy HTTPS
+          and the WireGuard mesh in ~70 MiB RAM.
+        </li>
+        <li>
+          <strong>Shared Auth (<code>auth.mywebsite.com</code>)</strong>: Better Auth OAuth 2.1 (from{" "}
+          <a href={mstackRepoUrl} target="_blank" rel="noopener noreferrer">
+            mstack
+          </a>
+          ). Deployed once per cluster and shared across all your sites — or bundled via{" "}
+          <code>--profile with-auth</code> if this is your first site.
+        </li>
+        <li>
+          <strong>Site on Vercel (<code>mywebsite.com</code>)</strong>: plain Next.js reading live entries from{" "}
+          <code>/live</code> with <code>&apos;use cache&apos;</code>, optimizing originals from <code>/media/**</code>{" "}
+          via Vercel Image Optimization, and refreshing on signed webhooks.
+        </li>
+      </ul>
+
+      <h2>1. Install the CLIs once</h2>
+      <Command
+        tabs={[
+          { label: "Uncloud & Vercel", code: "brew install psviderski/tap/uncloud && npm install -g vercel && vercel login" },
+          { label: "Hetzner (optional)", code: "brew install hcloud" },
+        ]}
+      />
+
+      <h2>2. Hand the skill to your coding agent</h2>
+      <p>Replace the domains with yours. Keep tokens in 1Password rather than shell config.</p>
+      <Code filename="Prompt" language="text" code={prompt} />
+
+      <h2>3. What the agent executes</h2>
+      <ol>
+        <li>
+          Runs <code>uc ls</code> to detect whether an <code>auth</code> service already exists on the cluster
+        </li>
+        <li>
+          Deploys <code>headcode</code> (and <code>auth</code> if needed) via <code>uc deploy -f compose.yaml</code>
+        </li>
+        <li>
+          Generates a shared <code>HEADCODE_REVALIDATE_SECRET</code> and sets <code>HEADCODE_URL</code> on both Uncloud
+          and Vercel
+        </li>
+        <li>
+          Reads the one-time bootstrap invite from <code>/data/bootstrap-invite.txt</code> (never logged to stdout)
+        </li>
+        <li>Pushes your Zod-generated JSON Schema and seed entries into Turso</li>
+        <li>
+          Deploys <code>apps/base</code> to Vercel and runs <code>node apps/backend/scripts/smoke.mjs</code> against{" "}
+          <code>/mcp</code>
+        </li>
+      </ol>
+
+      <Note title="Why not a managed Postgres cluster?">
+        With embedded Turso compiled into the Rust binary, every site gets its own isolated <code>.db</code> file with
+        zero network hop. One €4 ARM64 server comfortably hosts dozens of Headcode sites and internal{" "}
+        <code>mstack</code> MCP services side by side.
+      </Note>
+
+      <h2>Done</h2>
+      <ul>
+        <li>
+          <code>mywebsite.com</code>: your cached live website, <code>/admin</code> for editors
+        </li>
+        <li>
+          <code>cms.mywebsite.com/mcp</code>: Streamable HTTP MCP endpoint for{" "}
+          <Link href="/docs/connect">connecting your AI</Link>
+        </li>
+      </ul>
+      <p>
+        Full environment variables and compose options live in the{" "}
+        <a href={readmeUrl} target="_blank" rel="noopener noreferrer">
+          README
+        </a>
+        .
+      </p>
+    </DocsPage>
+  )
+}

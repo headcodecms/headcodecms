@@ -1,0 +1,665 @@
+{
+  "sections": {
+    "meta": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "default": "",
+          "field": "text",
+          "title": "Title",
+          "description": "HTML title and search title (50-60 characters).",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "field": "textarea",
+          "title": "Description",
+          "description": "Meta description (140-160 characters).",
+          "type": "string"
+        }
+      },
+      "title": "Page Meta",
+      "description": "SEO title and description of the page. Keep it first on every page."
+    },
+    "home-hero": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "facts": {
+          "default": [],
+          "field": "list",
+          "title": "Badge Facts",
+          "description": "Short pill labels above the headline.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "default": "",
+                "field": "text",
+                "title": "Label",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "title": {
+          "default": "",
+          "field": "text",
+          "title": "Headline",
+          "description": "Main display headline. Use *word* for serif italics.",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "field": "textarea",
+          "title": "Lead",
+          "description": "Short supporting paragraph beside the hero actions.",
+          "type": "string"
+        },
+        "primaryButton": {
+          "default": {
+            "title": "Link",
+            "url": "",
+            "openInNewWindow": false
+          },
+          "field": "link",
+          "title": "Primary Button",
+          "type": "object",
+          "properties": {
+            "title": {
+              "default": "Link",
+              "type": "string"
+            },
+            "url": {
+              "default": "",
+              "type": "string"
+            },
+            "openInNewWindow": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        },
+        "secondaryButton": {
+          "default": {
+            "title": "Link",
+            "url": "",
+            "openInNewWindow": false
+          },
+          "field": "link",
+          "title": "Secondary Button",
+          "type": "object",
+          "properties": {
+            "title": {
+              "default": "Link",
+              "type": "string"
+            },
+            "url": {
+              "default": "",
+              "type": "string"
+            },
+            "openInNewWindow": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "title": "Homepage Hero",
+      "description": "Main hero at the top of the homepage. Wrap one accent word in *asterisks* for Instrument Serif italics."
+    },
+    "feature-row": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "default": "",
+          "field": "text",
+          "title": "Anchor ID",
+          "description": "HTML id attribute such as \"try\", \"agents\", \"rust\".",
+          "type": "string"
+        },
+        "theme": {
+          "default": "theme-white",
+          "field": "select",
+          "title": "Surface Theme",
+          "options": [
+            {
+              "label": "Black",
+              "value": "theme-black"
+            },
+            {
+              "label": "Gray",
+              "value": "theme-gray"
+            },
+            {
+              "label": "White",
+              "value": "theme-white"
+            },
+            {
+              "label": "Blue",
+              "value": "theme-blue"
+            }
+          ],
+          "type": "string",
+          "enum": [
+            "theme-black",
+            "theme-gray",
+            "theme-white",
+            "theme-blue"
+          ]
+        },
+        "imageSide": {
+          "default": "right",
+          "field": "select",
+          "title": "Visual Side",
+          "options": [
+            {
+              "label": "Right",
+              "value": "right"
+            },
+            {
+              "label": "Left",
+              "value": "left"
+            }
+          ],
+          "type": "string",
+          "enum": [
+            "right",
+            "left"
+          ]
+        },
+        "visual": {
+          "default": "try",
+          "field": "select",
+          "title": "Visual",
+          "options": [
+            {
+              "label": "Try read-only",
+              "value": "try"
+            },
+            {
+              "label": "Agents",
+              "value": "agents"
+            },
+            {
+              "label": "SEO & GEO",
+              "value": "search"
+            },
+            {
+              "label": "Publishing",
+              "value": "publish"
+            },
+            {
+              "label": "Rust core",
+              "value": "rust"
+            },
+            {
+              "label": "Agent operations",
+              "value": "ops"
+            }
+          ],
+          "type": "string",
+          "enum": [
+            "try",
+            "agents",
+            "search",
+            "publish",
+            "rust",
+            "ops"
+          ]
+        },
+        "tagline": {
+          "default": "",
+          "field": "text",
+          "title": "Tagline",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "field": "text",
+          "title": "Title",
+          "description": "Use *word* for Instrument Serif italics.",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "field": "textarea",
+          "title": "Copy",
+          "type": "string"
+        },
+        "cta": {
+          "default": {
+            "title": "Link",
+            "url": "",
+            "openInNewWindow": false
+          },
+          "field": "link",
+          "title": "Action Link",
+          "type": "object",
+          "properties": {
+            "title": {
+              "default": "Link",
+              "type": "string"
+            },
+            "url": {
+              "default": "",
+              "type": "string"
+            },
+            "openInNewWindow": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        },
+        "showAllFeaturesLink": {
+          "default": false,
+          "field": "checkbox",
+          "title": "Show \"All features\" link",
+          "type": "boolean"
+        }
+      },
+      "title": "Feature Row",
+      "description": "Split feature section with bespoke visual, tagline, headline (supports *italics*), copy, and optional CTA."
+    },
+    "cta-band": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "default": "",
+          "field": "text",
+          "title": "Title",
+          "description": "Use *word* for Instrument Serif italics.",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "field": "textarea",
+          "title": "Description",
+          "type": "string"
+        },
+        "primaryButton": {
+          "default": {
+            "title": "Link",
+            "url": "",
+            "openInNewWindow": false
+          },
+          "field": "link",
+          "title": "Primary Button",
+          "type": "object",
+          "properties": {
+            "title": {
+              "default": "Link",
+              "type": "string"
+            },
+            "url": {
+              "default": "",
+              "type": "string"
+            },
+            "openInNewWindow": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        },
+        "secondaryButton": {
+          "default": {
+            "title": "Link",
+            "url": "",
+            "openInNewWindow": false
+          },
+          "field": "link",
+          "title": "Secondary Button",
+          "type": "object",
+          "properties": {
+            "title": {
+              "default": "Link",
+              "type": "string"
+            },
+            "url": {
+              "default": "",
+              "type": "string"
+            },
+            "openInNewWindow": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "title": "Call to Action",
+      "description": "Closing CTA band on the homepage."
+    },
+    "llms-txt": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "default": "",
+          "field": "richtext",
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "title": "llms.txt",
+      "description": "Markdown served at /llms.txt for AI agents."
+    },
+    "article-meta": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "default": "",
+          "field": "text",
+          "title": "Title",
+          "description": "HTML title and search title (50-60 characters).",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "field": "textarea",
+          "title": "Description",
+          "description": "Meta description (140-160 characters).",
+          "type": "string"
+        },
+        "headline": {
+          "default": "",
+          "field": "text",
+          "title": "Display Headline",
+          "description": "Optional headline with *word* in asterisks for Instrument Serif italic accent.",
+          "type": "string"
+        },
+        "excerpt": {
+          "default": "",
+          "field": "textarea",
+          "title": "Excerpt",
+          "description": "Shown on article cards and at the top of the article.",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "field": "textarea",
+          "title": "Executive Summary",
+          "description": "Short summary for syndication and agent previews.",
+          "type": "string"
+        },
+        "cover": {
+          "default": "",
+          "field": "text",
+          "title": "Cover Text",
+          "description": "Two or three words for the typographic cover card. Use *word* for italics.",
+          "type": "string"
+        },
+        "tag": {
+          "default": "headcode",
+          "field": "select",
+          "title": "Topic Tag",
+          "options": [
+            {
+              "label": "Headcode CMS",
+              "value": "headcode"
+            },
+            {
+              "label": "mstack & Rust",
+              "value": "mstack"
+            },
+            {
+              "label": "AI Infrastructure",
+              "value": "infrastructure"
+            },
+            {
+              "label": "AI & Work",
+              "value": "perspectives"
+            },
+            {
+              "label": "Comparisons",
+              "value": "comparisons"
+            }
+          ],
+          "type": "string",
+          "enum": [
+            "headcode",
+            "mstack",
+            "infrastructure",
+            "perspectives",
+            "comparisons"
+          ]
+        },
+        "author": {
+          "default": "markus-tripp",
+          "field": "select",
+          "title": "Author",
+          "options": [
+            {
+              "label": "Markus Tripp",
+              "value": "markus-tripp"
+            }
+          ],
+          "type": "string",
+          "enum": [
+            "markus-tripp"
+          ]
+        },
+        "publishedAt": {
+          "default": 0,
+          "field": "datetime",
+          "title": "Published At",
+          "description": "Publication date shown on cards and article header.",
+          "type": "number"
+        },
+        "readingTime": {
+          "default": "",
+          "field": "text",
+          "title": "Reading Time (minutes)",
+          "description": "Whole number of minutes, e.g. \"6\".",
+          "type": "string"
+        },
+        "featured": {
+          "default": false,
+          "field": "checkbox",
+          "title": "Featured",
+          "description": "Highlights this article as the lead card on /articles.",
+          "type": "boolean"
+        }
+      },
+      "title": "Article Meta",
+      "description": "Metadata for an article: title, italic headline, excerpt, typographic cover, tag, author, date, reading time, and featured flag. Keep first."
+    },
+    "text": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "content": {
+          "default": "",
+          "field": "richtext",
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "title": "Text",
+      "description": "Markdown rich text with headings (## / ###), lists, links, blockquotes, horizontal rules, and fenced code blocks."
+    },
+    "snippet": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "default": "",
+          "field": "text",
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "field": "textarea",
+          "title": "Description",
+          "type": "string"
+        },
+        "tabs": {
+          "default": [],
+          "field": "list",
+          "title": "Tabs",
+          "description": "One tab per CLI or tool, in order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "default": "",
+                "field": "text",
+                "title": "Key",
+                "type": "string"
+              },
+              "label": {
+                "default": "",
+                "field": "text",
+                "title": "Label",
+                "type": "string"
+              },
+              "command": {
+                "default": "",
+                "field": "textarea",
+                "title": "Command",
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "title": "Command Snippet",
+      "description": "Copyable CLI command tabs (e.g. Claude Code, Codex, OpenCode) inside an article or page."
+    },
+    "code": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "filename": {
+          "default": "",
+          "field": "text",
+          "title": "Filename / Label",
+          "description": "Header label above the code block, e.g. \"Expected MCP response\".",
+          "type": "string"
+        },
+        "language": {
+          "default": "",
+          "field": "text",
+          "title": "Language",
+          "description": "Language for highlighting, e.g. \"bash\", \"json\", \"typescript\", \"text\".",
+          "type": "string"
+        },
+        "code": {
+          "default": "",
+          "field": "textarea",
+          "title": "Code",
+          "type": "string"
+        }
+      },
+      "title": "Code / Output Block",
+      "description": "Syntax-highlighted code or expected MCP response block with filename label."
+    },
+    "image": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "image": {
+          "default": null,
+          "field": "image",
+          "title": "Image",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "src": {
+                  "type": "string"
+                },
+                "alt": {
+                  "default": "",
+                  "type": "string"
+                },
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "blurDataURL": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "src",
+                "width",
+                "height"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alt": {
+          "default": "",
+          "field": "text",
+          "title": "Alt Text",
+          "type": "string"
+        },
+        "caption": {
+          "default": "",
+          "field": "text",
+          "title": "Caption",
+          "type": "string"
+        }
+      },
+      "title": "Image",
+      "description": "Standalone figure with alt text and optional caption."
+    }
+  },
+  "globals": [
+    {
+      "slug": "home",
+      "path": "/",
+      "description": "Homepage for headcodecms.com (hero copy, feature rows, and closing CTA).",
+      "sections": [
+        "meta",
+        "home-hero",
+        "feature-row",
+        "cta-band"
+      ]
+    },
+    {
+      "slug": "llms",
+      "path": "/llms.txt",
+      "description": "Agent-readable Markdown served from /llms.txt.",
+      "sections": [
+        "llms-txt"
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "slug": "articles",
+      "description": "Editorial articles for headcodecms.com — written and refined by Markus and writer agents over MCP.",
+      "sections": [
+        "article-meta",
+        "text",
+        "snippet",
+        "code",
+        "image"
+      ]
+    },
+    {
+      "slug": "pages",
+      "description": "General pages such as imprint, privacy, or standalone guides.",
+      "sections": [
+        "meta",
+        "text",
+        "snippet",
+        "code",
+        "image"
+      ]
+    }
+  ]
+}

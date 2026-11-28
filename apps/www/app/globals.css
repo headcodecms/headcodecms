@@ -1,0 +1,1015 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-instrument-serif);
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-blue: var(--blue);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/*
+ * Colors. Every surface only sets --background and --foreground;
+ * the other shadcn tokens are derived from those two.
+ * Sections switch surface with a theme-* class.
+ */
+:root {
+  --blue: oklch(0.47 0.29 266);
+  --blue-light: oklch(0.54 0.25 266);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --radius: 0.25rem;
+
+  /* spacing rhythm */
+  --section-y: 9rem;
+  --section-block: 5rem;
+  --gutter: 2rem;
+  --max-w: 1360px;
+}
+
+.theme-blue {
+  color-scheme: dark;
+  --background: var(--blue);
+  --foreground: oklch(1 0 0);
+}
+.theme-blue-light {
+  color-scheme: dark;
+  --background: var(--blue-light);
+  --foreground: oklch(1 0 0);
+}
+.theme-black {
+  color-scheme: dark;
+  --background: oklch(0 0 0);
+  --foreground: oklch(1 0 0);
+}
+.theme-gray {
+  --background: oklch(0.955 0 0);
+  --foreground: oklch(0 0 0);
+}
+.theme-sky {
+  --background: oklch(0.94 0.035 266);
+  --foreground: oklch(0 0 0);
+}
+.theme-white {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0 0 0);
+}
+
+:root,
+[class*="theme-"] {
+  --card: color-mix(in oklch, var(--background), var(--foreground) 6%);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: color-mix(in oklch, var(--background), var(--foreground) 9%);
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in oklch, var(--background), var(--foreground) 5%);
+  --muted-foreground: color-mix(in oklch, var(--foreground), var(--background) 42%);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --border: color-mix(in oklch, var(--foreground) 14%, transparent);
+  --input: color-mix(in oklch, var(--foreground) 18%, transparent);
+  --ring: color-mix(in oklch, var(--foreground) 50%, transparent);
+}
+[class*="theme-"] {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Type scale: Geist Medium, accent words (<em>) in Instrument Serif italic */
+@utility type-display {
+  font-size: clamp(3rem, 8.4vw, 7rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 0.96;
+  text-wrap: balance;
+}
+@utility type-h2 {
+  font-size: clamp(2.25rem, 4.6vw, 3.75rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+@utility type-h3 {
+  font-size: 1.375rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+@utility type-lead {
+  font-size: 1.375rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+@utility type-body {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+@utility type-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+@utility section-y {
+  padding-block: calc(var(--section-y) * 0.6);
+  @media (width >= 48rem) {
+    padding-block: var(--section-y);
+  }
+}
+@utility container-page {
+  width: 100%;
+  max-width: calc(var(--max-w) + var(--gutter) * 2);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+:is(.type-display, .type-h2) em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  @media (width < 48rem) {
+    :root {
+      --gutter: 1.25rem;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Mobile menu: native <dialog>, animated with CSS only.
+ * Fades in over the page (white 85% + blur), the two lines turn into an X,
+ * links slide up one after another. Closing plays everything backwards.
+ * ------------------------------------------------------------------ */
+.menu {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: oklch(0 0 0);
+  background: oklch(1 0 0 / 0.85);
+  backdrop-filter: blur(20px) saturate(1.4);
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    overlay 0.3s ease allow-discrete,
+    display 0.3s ease allow-discrete;
+}
+.menu[open] {
+  opacity: 1;
+}
+.menu::backdrop {
+  background: transparent;
+}
+@starting-style {
+  .menu[open] {
+    opacity: 0;
+  }
+}
+
+/* two lines → X */
+.menu-icon {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 10px;
+}
+.menu-icon::before,
+.menu-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: transform 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.menu-icon::before {
+  top: 0;
+}
+.menu-icon::after {
+  bottom: 0;
+}
+.menu[open] .menu-icon::before {
+  transform: translateY(4.25px) rotate(45deg);
+}
+.menu[open] .menu-icon::after {
+  transform: translateY(-4.25px) rotate(-45deg);
+}
+@starting-style {
+  .menu[open] .menu-icon::before,
+  .menu[open] .menu-icon::after {
+    transform: none;
+  }
+}
+
+/* links slide up, staggered via --i */
+.menu-item {
+  opacity: 0;
+  transform: translateY(1rem);
+  transition:
+    opacity 0.4s ease,
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: calc(var(--i, 0) * 50ms + 80ms);
+}
+.menu[open] .menu-item {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .menu[open] .menu-item {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+html:has(.menu[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu-icon::before,
+  .menu-icon::after,
+  .menu-item {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Rich text: long-form article content (headings, images, lists, quotes).
+ * ------------------------------------------------------------------ */
+.rich-text {
+  font-size: 1.1875rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+
+  & > * {
+    max-width: 680px;
+    margin-inline: auto;
+  }
+  & > * + * {
+    margin-top: 1.5rem;
+  }
+  & h2 {
+    margin-top: 4.5rem;
+    font-size: clamp(1.75rem, 3vw, 2.375rem);
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  & h3 {
+    margin-top: 3rem;
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+  & h2 + *,
+  & h3 + * {
+    margin-top: 1rem;
+  }
+  & a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+  & a:hover {
+    color: var(--blue);
+  }
+  & strong {
+    font-weight: 600;
+  }
+  /* inline code only; code blocks style themselves */
+  & :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius);
+    background: var(--secondary);
+    overflow-wrap: anywhere;
+  }
+  & :is(ul, ol) {
+    padding-left: 1.5rem;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & li + li {
+    margin-top: 0.5rem;
+  }
+  & li::marker {
+    color: var(--muted-foreground);
+  }
+  & blockquote {
+    margin-block: 3.5rem;
+    padding-left: 1.5rem;
+    border-left: 2px solid var(--blue);
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+    text-wrap: balance;
+
+    & em {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+    & footer {
+      margin-top: 1rem;
+      font-size: 1rem;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: var(--muted-foreground);
+    }
+  }
+  /* figures break out of the text column and are centered */
+  & figure {
+    max-width: 960px;
+    margin-block: 3.5rem;
+  }
+  & figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: calc(var(--radius) * 2);
+  }
+  & figcaption {
+    max-width: 680px;
+    margin: 0.875rem auto 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--muted-foreground);
+    text-align: center;
+  }
+  & hr {
+    margin-block: 4rem;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Hero demo: a CSS-only loop. Every animated part runs on the same 10s clock,
+   so the steps stay in sync without JavaScript. The base styles are the end
+   state, which is also what prefers-reduced-motion shows. */
+.demo {
+  --loop: 10s;
+  --spark: #fded3c;
+}
+.demo-stage * {
+  animation-duration: var(--loop);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+/* Which way of editing is shown. Wire and site exist once per way and are
+   toggled with display, which restarts their animations. */
+.demo-only-admin,
+.demo:has(.demo-tab-admin:checked) .demo-only-claude {
+  display: none;
+}
+.demo:has(.demo-tab-admin:checked) .demo-only-admin {
+  display: flex;
+}
+
+/* Switch above the stage: the active way is a white tile. */
+.demo:has(.demo-tab-claude:checked) .demo-switch-claude,
+.demo:has(.demo-tab-admin:checked) .demo-switch-admin {
+  background: white;
+  color: black;
+}
+.demo:has(.demo-tab-claude:focus-visible) .demo-switch-claude,
+.demo:has(.demo-tab-admin:focus-visible) .demo-switch-admin {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+/* The two tool windows lie on a stack. The front one plays, the back one
+   peeks out above and brings itself to the front on click. */
+.hd-card {
+  grid-area: 1 / 1;
+  z-index: 1;
+  transition:
+    translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    scale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.5s;
+}
+.demo:has(.demo-tab-claude:checked) .hd-card-admin,
+.demo:has(.demo-tab-admin:checked) .hd-card-claude {
+  z-index: 0;
+  translate: -5% -15%;
+  scale: 0.92;
+  opacity: 0.7;
+  cursor: pointer;
+  &:hover {
+    opacity: 0.9;
+    translate: -5% -17%;
+  }
+  & * {
+    animation: none !important;
+  }
+}
+
+/* Wire: a dotted line that keeps flowing, a spark per change, a glass node. */
+.hd-line,
+.hd-spark-track {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  translate: -50% 0;
+}
+.hd-line {
+  background: repeating-linear-gradient(180deg, oklch(1 0 0 / 0.6) 0 3px, transparent 3px 9px);
+  animation: hd-flow-y 0.6s linear infinite !important;
+}
+.hd-spark-track {
+  overflow: hidden;
+}
+.hd-spark {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation-name: hd-spark-y;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 60%;
+    background: linear-gradient(180deg, transparent, var(--spark));
+    box-shadow: 0 0 12px 1px var(--spark);
+  }
+}
+.hd-node {
+  animation-name: hd-node;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 2px solid var(--spark);
+    border-radius: inherit;
+    opacity: 0;
+    animation: inherit;
+    animation-name: hd-ripple;
+  }
+}
+@media (width >= 48rem) {
+  .hd-line,
+  .hd-spark-track {
+    inset: 50% 0 auto 0;
+    width: auto;
+    height: 2px;
+    translate: 0 -50%;
+  }
+  .hd-line {
+    background: repeating-linear-gradient(90deg, oklch(1 0 0 / 0.6) 0 3px, transparent 3px 9px);
+    animation-name: hd-flow-x !important;
+  }
+  .hd-spark {
+    animation-name: hd-spark-x;
+  }
+  .hd-spark::before {
+    inset: 0 0 0 auto;
+    width: 60%;
+    height: auto;
+    background: linear-gradient(90deg, transparent, var(--spark));
+  }
+}
+@keyframes hd-flow-x {
+  to {
+    background-position-x: 9px;
+  }
+}
+@keyframes hd-flow-y {
+  to {
+    background-position-y: 9px;
+  }
+}
+@keyframes hd-spark-x {
+  0%,
+  44% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  45% {
+    transform: translateX(-100%);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  60% {
+    transform: translateX(100%);
+    opacity: 1;
+  }
+  61%,
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+@keyframes hd-spark-y {
+  0%,
+  44% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(-100%);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  60% {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+  61%,
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+@keyframes hd-node {
+  0%,
+  49%,
+  64%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  52%,
+  56% {
+    box-shadow: 0 0 48px -8px var(--spark);
+  }
+}
+@keyframes hd-ripple {
+  0%,
+  50% {
+    opacity: 0;
+    scale: 1;
+  }
+  51% {
+    opacity: 1;
+    scale: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    scale: 1.5 1.9;
+  }
+}
+
+/* Website: old title out, new title in, short highlight. */
+.hd-site {
+  outline: 3px solid transparent;
+  outline-offset: 4px;
+  animation-name: hd-site;
+}
+.hd-site-old {
+  opacity: 0;
+  animation-name: hd-site-old;
+}
+.hd-site-new {
+  animation-name: hd-site-new;
+}
+.hd-site-flash {
+  box-decoration-break: clone;
+  animation-name: hd-site-flash;
+}
+@keyframes hd-site {
+  0%,
+  59%,
+  85%,
+  100% {
+    outline-color: transparent;
+  }
+  62% {
+    outline-color: var(--spark);
+  }
+}
+@keyframes hd-site-old {
+  0%,
+  59% {
+    opacity: 1;
+  }
+  61%,
+  97% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes hd-site-new {
+  0%,
+  59% {
+    opacity: 0;
+    translate: 0 0.15em;
+  }
+  62%,
+  96% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-site-flash {
+  0%,
+  60%,
+  85%,
+  100% {
+    background-color: transparent;
+  }
+  63% {
+    background-color: color-mix(in oklch, var(--spark) 70%, transparent);
+  }
+}
+
+/* Typing: text revealed with clip-path, caret moves with the same steps. */
+.hd-caret {
+  position: absolute;
+  top: 0.1em;
+  left: 100%;
+  width: 1.5px;
+  height: 1.1em;
+  background: currentColor;
+  opacity: 0;
+}
+
+/* Claude: prompt typed, sent, answered, tool call runs. */
+.hd-c-placeholder {
+  animation-name: hd-c-placeholder;
+}
+.hd-c-type {
+  opacity: 0;
+  animation-name: hd-c-type;
+}
+.hd-c-caret {
+  animation-name: hd-c-caret;
+}
+.hd-show-34 {
+  animation-name: hd-show-34;
+}
+.hd-show-39 {
+  animation-name: hd-show-39;
+}
+.hd-show-62 {
+  animation-name: hd-show-62;
+}
+.hd-run {
+  opacity: 0;
+  animation-name: hd-run;
+}
+.hd-done {
+  animation-name: hd-done;
+}
+@keyframes hd-c-placeholder {
+  0%,
+  4%,
+  34%,
+  100% {
+    opacity: 1;
+  }
+  5%,
+  33% {
+    opacity: 0;
+  }
+}
+@keyframes hd-c-type {
+  0%,
+  5% {
+    opacity: 1;
+    clip-path: inset(0 100% 0 0);
+    animation-timing-function: steps(55, end);
+  }
+  30%,
+  33% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  34%,
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes hd-c-caret {
+  0%,
+  4% {
+    left: 0%;
+    opacity: 0;
+  }
+  5% {
+    left: 0%;
+    opacity: 1;
+    animation-timing-function: steps(55, end);
+  }
+  30%,
+  33% {
+    left: 100%;
+    opacity: 1;
+  }
+  34%,
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+@keyframes hd-show-34 {
+  0%,
+  33% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  36%,
+  96% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-show-39 {
+  0%,
+  38% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  41%,
+  96% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-show-62 {
+  0%,
+  61% {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  64%,
+  96% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  99%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-run {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-done {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  61%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Admin: select old title, type the new one, click Publish. */
+.hd-a-field {
+  animation-name: hd-a-field;
+}
+.hd-a-old {
+  opacity: 0;
+  animation-name: hd-a-old;
+}
+.hd-a-oldcaret {
+  animation-name: hd-a-oldcaret;
+}
+.hd-a-type {
+  animation-name: hd-a-type;
+}
+.hd-a-caret {
+  animation-name: hd-a-caret;
+}
+.hd-a-press {
+  animation-name: hd-a-press;
+}
+.hd-a-pub1 {
+  opacity: 0;
+  animation-name: hd-a-pub1;
+}
+.hd-a-pub2 {
+  animation-name: hd-a-pub2;
+}
+.hd-a-cursor {
+  opacity: 0;
+  animation-name: hd-a-cursor;
+}
+@keyframes hd-a-field {
+  0%,
+  8%,
+  44%,
+  100% {
+    border-color: var(--border);
+    box-shadow: none;
+  }
+  10%,
+  42% {
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 12%, transparent);
+  }
+}
+@keyframes hd-a-old {
+  0%,
+  9% {
+    opacity: 1;
+    background-color: transparent;
+  }
+  10%,
+  15% {
+    opacity: 1;
+    background-color: color-mix(in oklch, var(--blue) 30%, transparent);
+  }
+  16%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-a-oldcaret {
+  0%,
+  9% {
+    opacity: 1;
+  }
+  10%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-a-type {
+  0%,
+  16% {
+    clip-path: inset(0 100% 0 0);
+    animation-timing-function: steps(31, end);
+  }
+  36%,
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes hd-a-caret {
+  0%,
+  15% {
+    left: 0%;
+    opacity: 0;
+  }
+  16% {
+    left: 0%;
+    opacity: 1;
+    animation-timing-function: steps(31, end);
+  }
+  36%,
+  42% {
+    left: 100%;
+    opacity: 1;
+  }
+  43%,
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+@keyframes hd-a-press {
+  0%,
+  41%,
+  45%,
+  100% {
+    scale: 1;
+  }
+  43% {
+    scale: 0.92;
+  }
+}
+@keyframes hd-a-pub1 {
+  0%,
+  43% {
+    opacity: 1;
+  }
+  44%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hd-a-pub2 {
+  0%,
+  43% {
+    opacity: 0;
+  }
+  44%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes hd-a-cursor {
+  0%,
+  30% {
+    opacity: 0;
+    translate: -220px 140px;
+  }
+  32% {
+    opacity: 1;
+    translate: -220px 140px;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  40%,
+  50% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  53%,
+  100% {
+    opacity: 0;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo *,
+  .demo *::before,
+  .demo *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Rich text in a column next to a menu: aligned left instead of centered,
+   and the first heading starts flush with the top of the menu. */
+.rich-text-start > * {
+  margin-inline: 0;
+}
+.rich-text-start > :first-child {
+  margin-top: 0;
+}
