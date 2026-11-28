@@ -81,21 +81,20 @@ export const headcodeConfig = {
     {
       slug: 'home',
       path: '/',
-      description: 'Homepage for the agentic web CMS marketing site.',
+      description: 'Homepage for the Headcode CMS v4 starter site.',
       sections: [meta, hero, logos, imageText, image, text],
       defaults: [
         defaultMeta,
         defaultHero,
         defaultLogos,
         ...defaultImageTexts,
-        defaultImage,
         defaultHomeText,
       ],
     },
     {
       slug: 'pricing',
       path: '/pricing',
-      description: 'Pricing page with plan cards and pricing FAQ copy.',
+      description: 'Demo pricing page showcasing the plans section and FAQ copy.',
       sections: [meta, hero, plans, text],
       defaults: [
         defaultPricingMeta,

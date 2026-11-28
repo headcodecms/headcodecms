@@ -53,7 +53,7 @@ export const defaultFooter = {
   data: {
     brand: 'Headcode',
     description:
-      'The content platform built for the agentic web. Model content as code, let agents draft and publish through MCP, and ship updates at the speed of thought.',
+      'Single-tenant Rust MCP CMS built on mstack. Model sections in TypeScript, let agents draft through MCP, and publish to Next.js without a redeploy.',
     navigation: [
       {
         navItem: {
@@ -84,35 +84,35 @@ export const defaultFooter = {
         },
       },
     ],
-    copyright: '(c) 2026 Headcode. All rights reserved.',
+    copyright: '(c) 2026 Headcode CMS. MIT licensed.',
   },
 }
 
 export const defaultMeta = {
   name: 'meta',
   data: {
-    title: 'Headcode - Agentic Web CMS',
+    title: 'Headcode CMS v4 - Agentic Web CMS',
     description:
-      'Headcode is the content platform built for the agentic web. Model content as code, let agents draft and publish through MCP, and ship updates at the speed of thought.',
+      'Single-tenant Rust MCP CMS built on mstack with embedded Turso, OAuth 2.1, zero-PII invites, and a Next.js frontend with draft preview and instant revalidation.',
   },
 }
 
 export const defaultHero = {
   name: hero.name,
   data: {
-    eyebrow: 'Now in public beta',
+    eyebrow: 'Version 4 · Built on mstack',
     eyebrowIcon: 'zap',
     title: 'Agentic Web CMS',
     description:
-      'Headcode is the content platform built for the agentic web. Model content as code, let agents draft and publish through MCP, and ship updates at the speed of thought.',
+      'Turn a Next.js site into a real CMS. Agents draft content through MCP, editors review in a clean admin UI, and publishing updates your live site without a deployment.',
     primaryButton: {
       title: 'Getting Started',
       url: '/docs',
       openInNewWindow: false,
     },
     secondaryButton: {
-      title: 'Watch intro video',
-      url: '#intro',
+      title: 'Open Admin',
+      url: '/admin',
       openInNewWindow: false,
     },
   },
@@ -123,12 +123,12 @@ export const defaultLogos = {
   data: {
     eyebrow: 'Built with',
     items: [
+      { name: 'Rust', iconPath: '' },
+      { name: 'Turso', iconPath: '' },
+      { name: 'MCP', iconPath: '' },
       { name: 'Next.js', iconPath: '' },
-      { name: 'SQLite', iconPath: '' },
+      { name: 'Vercel', iconPath: '' },
       { name: 'shadcn/ui', iconPath: '' },
-      { name: 'Tailwind CSS', iconPath: '' },
-      { name: 'React', iconPath: '' },
-      { name: 'TypeScript', iconPath: '' },
     ],
   },
 }
@@ -147,27 +147,11 @@ export const defaultImageTexts = [
     name: imageText.name,
     data: {
       eyebrow: 'Schema as code',
-      title: 'Composable content models',
+      title: 'Typed sections in your repo',
       description:
-        'Define entries, globals, and relations in TypeScript. Migrations are diffable, reviewable, and reversible - no more GUI drift between environments.',
+        'Define sections, globals, and collections with Zod field helpers in headcode/sections.ts. Export JSON Schema with pnpm schema so every draft is validated before it lands.',
       image: null,
       reversed: false,
-      action: {
-        title: 'Learn more',
-        url: '/docs',
-        openInNewWindow: false,
-      },
-    },
-  },
-  {
-    name: imageText.name,
-    data: {
-      eyebrow: 'Agent-native',
-      title: 'MCP endpoints out of the box',
-      description:
-        'Every workspace exposes a Model Context Protocol server so agents can read, draft, and publish content with the same permissions as your team.',
-      image: null,
-      reversed: true,
       action: {
         title: 'Read the docs',
         url: '/docs',
@@ -178,10 +162,26 @@ export const defaultImageTexts = [
   {
     name: imageText.name,
     data: {
-      eyebrow: 'Live preview',
-      title: 'See what the agent sees',
+      eyebrow: 'Agent-native MCP',
+      title: '23 MCP tools and built-in skills',
       description:
-        'Draft changes stream into your running Next.js app in real time. Review agent-generated edits side-by-side with the rendered page before you publish.',
+        'The Rust backend exposes a Streamable HTTP MCP server with editorial, publish, and admin skills so OpenCode, Claude, or ChatGPT can draft and verify changes safely.',
+      image: null,
+      reversed: true,
+      action: {
+        title: 'Connect an agent',
+        url: '/docs',
+        openInNewWindow: false,
+      },
+    },
+  },
+  {
+    name: imageText.name,
+    data: {
+      eyebrow: 'Draft and review',
+      title: 'Agents draft, humans publish',
+      description:
+        'Every edit writes to draft first. Inspect unpublished changes on your running Next.js site with a rotatable preview link, review the diff, or roll back any snapshot in one click.',
       image: null,
       reversed: false,
       action: {
@@ -194,15 +194,15 @@ export const defaultImageTexts = [
   {
     name: imageText.name,
     data: {
-      eyebrow: 'Edge-first',
-      title: 'Deploys on Vercel in seconds',
+      eyebrow: 'Zero-PII auth',
+      title: 'OAuth 2.1 and one-time invites',
       description:
-        'Zero-config deploys with edge caching and on-demand revalidation. Your content scales to zero when idle and to the edge when it matters.',
+        'The CMS stores no emails or user profiles. Callers authenticate via multi-issuer JWKS (iss, sub) through Better Auth, and editors join using hashed one-time invite links.',
       image: null,
       reversed: true,
       action: {
-        title: 'View pricing',
-        url: '/pricing',
+        title: 'Explore architecture',
+        url: '/docs',
         openInNewWindow: false,
       },
     },
@@ -210,15 +210,15 @@ export const defaultImageTexts = [
   {
     name: imageText.name,
     data: {
-      eyebrow: 'Self-hosted',
-      title: 'Runs on your own server',
+      eyebrow: 'Self-hosted & lean',
+      title: 'One Rust binary, embedded Turso',
       description:
-        'One Node process with a SQLite file and images on disk. Better Auth signs in editors and MCP clients, so no cloud account is needed.',
+        'Runs in roughly 8 MB of RAM on your own ARM64 server with embedded Turso and local /media storage. Next.js caches live pages on Vercel and refreshes via signed webhooks.',
       image: null,
       reversed: false,
       action: {
-        title: 'Explore architecture',
-        url: '/docs',
+        title: 'See demo pricing',
+        url: '/pricing',
         openInNewWindow: false,
       },
     },
@@ -228,74 +228,75 @@ export const defaultImageTexts = [
 export const defaultHomeText = {
   name: text.name,
   data: {
-    content: `## Why another CMS?
+    content: `## Why Headcode v4?
 
-Because the last generation of content platforms was designed for humans clicking through forms, not for agents composing entire sites on your behalf.
+Most content platforms were built for humans clicking through dashboards, or they pull in a heavy multi-tenant SaaS stack just to edit a website.
 
-Headcode treats \`content\` as a first-class dataset your agents can query, diff, and evolve. Every field has a schema, every change has a review, and every agent has a scoped identity.
+Headcode v4 is a single-tenant Rust MCP backend built on \`mstack\` paired with a plain Next.js frontend. Your schema lives in Git, agents and editors share the same draft-and-publish workflow, and a copy change never requires a redeploy.
 
 ### What you get on day one
 
-- A typed content model that lives in your repo.
-- An MCP server for every workspace, ready to wire into Claude or Cursor.
-- Preview deployments that reflect agent drafts in real time.
+- **Typed Zod schemas** in \`headcode/sections.ts\` compiled to JSON Schema for backend validation.
+- **Streamable HTTP MCP server** (\`rmcp\`) with 23 tools, built-in editorial/publish/admin skills, and OAuth 2.1.
+- **Embedded Turso + local media** on one small container, paired with Next.js \`'use cache'\`, Vercel Image Optimization, and signed webhook revalidation.
+- **Zero-PII membership** using verified \`(iss, sub)\` identities and hashed one-time invite tokens.
 
-> We shipped a 40-page marketing site in an afternoon by pairing Headcode with an agent. The humans just approved diffs.
+> Agents draft structured content through MCP. People review the live preview and click publish.
 
-Ready to build? [Open the admin](/admin) and create your first entry.`,
+Ready to try it? [Open the admin](/admin) or follow the [v4 documentation](/docs).`,
   },
 }
 
 export const defaultLlmsTxt = {
   name: llmsTxt.name,
   data: {
-    content: `# Headcode CMS
+    content: `# Headcode CMS v4
 
-> Headcode CMS is a self-hosted Next.js, SQLite, and Better Auth content system for agent-assisted website editing.
+> Headcode CMS v4 is a single-tenant Rust MCP content backend built on mstack (embedded Turso, local /media, Better Auth OAuth 2.1, zero-PII invites) paired with a plain Next.js frontend.
 
 ## Summary
 
-Headcode CMS provides structured website content, draft/live publishing, a human admin UI, and MCP tools for authenticated AI clients.
+Headcode CMS provides Zod-typed website sections, draft/live snapshots with rollback, signed Next.js cache revalidation, a human admin UI, and a Streamable HTTP MCP server with 23 tools and built-in skills for authenticated AI clients.
 
 ## Key Links
 
-- [Homepage](/?md): Product overview and main positioning.
-- [Documentation](/docs?md): Setup and usage documentation.
-- [Pricing](/pricing?md): Plans and commercial information.
-- [Blog](/blog): Articles and product notes.
+- [Homepage](/?md): Overview of Headcode CMS v4.
+- [Documentation](/docs?md): Local setup, schema workflow, MCP auth, and self-hosting guide.
+- [Pricing (Demo)](/pricing?md): Demo pricing table showcasing the starter theme plans section.
+- [Blog](/blog): Articles and engineering notes.
 
-## Editing
+## Editing & Operations
 
-- [Admin](/admin): Human content editing UI protected by Better Auth.
-- [MCP](/mcp): Authenticated MCP endpoint for content updates.`,
+- [Admin](/admin): Human content, media, publish, and zero-PII team invite UI.
+- MCP Endpoint: Connect any OAuth 2.1 MCP client to your backend \`/mcp\` endpoint.`,
   },
 }
 
 export const defaultPricingMeta = {
   name: 'meta',
   data: {
-    title: 'Pricing - Headcode',
+    title: 'Demo Pricing - Headcode CMS',
     description:
-      'Start free, scale when your team is ready. Every plan ships with the same content engine - paid plans add collaboration, support, and compliance.',
+      'Demo pricing table showcasing the reusable Pricing Plans section in the Headcode CMS starter theme. Headcode CMS itself is MIT open source and free to self-host.',
   },
 }
 
 export const defaultPricingHero = {
   name: hero.name,
   data: {
-    eyebrow: 'Pricing',
-    eyebrowIcon: 'none',
+    eyebrow: 'Demo Pricing Table',
+    eyebrowIcon: 'sparkles',
     title: 'Simple, predictable pricing',
     description:
-      'Start free, scale when your team is ready. Every plan ships with the same content engine - paid plans add collaboration, support, and compliance.',
+      'This page is a demo of the reusable Pricing Plans section in the Headcode starter theme. Headcode CMS itself is MIT-licensed open source and free to self-host.',
     primaryButton: {
-      title: 'Start for free',
-      url: '/admin',
+      title: 'Self-host for free',
+      url: '/docs',
       openInNewWindow: false,
     },
     secondaryButton: {
-      title: 'Talk to sales',
-      url: '/pages/contact',
+      title: 'Edit in admin',
+      url: '/admin',
       openInNewWindow: false,
     },
   },
@@ -308,19 +309,19 @@ export const defaultPlans = {
       {
         name: 'Starter',
         price: '$0',
-        cadence: 'forever, for one workspace',
+        cadence: 'demo tier · forever',
         description:
-          'Everything you need to evaluate Headcode and ship a small marketing site.',
+          'Example free tier card showing how a starter plan renders in the Headcode theme.',
         features: [
-          { feature: '1 workspace' },
-          { feature: 'Up to 3 collaborators' },
-          { feature: '500 entries' },
-          { feature: 'Edge delivery' },
+          { feature: '1 site instance' },
+          { feature: 'Up to 3 editors' },
+          { feature: 'Draft & live preview' },
+          { feature: 'MCP server included' },
           { feature: 'Community support' },
         ],
         cta: {
           title: 'Start for free',
-          url: '/admin',
+          url: '/docs',
           openInNewWindow: false,
         },
         featured: false,
@@ -328,19 +329,18 @@ export const defaultPlans = {
       {
         name: 'Team',
         price: '$29',
-        cadence: 'per editor, per month',
+        cadence: 'demo tier · per month',
         description:
-          'For teams shipping production sites with agents in the loop.',
+          'Example featured plan card highlighting a recommended option for growing teams.',
         features: [
-          { feature: 'Unlimited workspaces' },
-          { feature: 'Unlimited collaborators' },
-          { feature: 'Unlimited entries' },
-          { feature: 'MCP server per workspace' },
-          { feature: 'Draft branches and review' },
-          { feature: 'Priority email support' },
+          { feature: 'Unlimited entries & media' },
+          { feature: 'Unlimited editors & agents' },
+          { feature: 'Snapshot history & rollback' },
+          { feature: 'Signed webhook revalidation' },
+          { feature: 'Priority support' },
         ],
         cta: {
-          title: 'Start free trial',
+          title: 'Edit this section',
           url: '/admin',
           openInNewWindow: false,
         },
@@ -349,68 +349,64 @@ export const defaultPlans = {
       {
         name: 'Enterprise',
         price: 'Custom',
-        cadence: 'annual contract',
+        cadence: 'demo tier · annual',
         description:
-          'For organisations with compliance, scale, or self-hosting needs.',
+          'Example enterprise card for custom SLAs, dedicated infrastructure, or agency retainers.',
         features: [
           { feature: 'Everything in Team' },
-          { feature: 'Single sign-on (SAML / OIDC)' },
-          { feature: 'Self-hosting and audit logs' },
-          { feature: 'Custom DPA and security review' },
-          { feature: 'Dedicated solutions engineer' },
-          { feature: '99.95% uptime SLA' },
+          { feature: 'Custom OIDC / Better Auth issuer' },
+          { feature: 'Self-hosted ARM64 deployment' },
+          { feature: 'Audit log & backup automation' },
+          { feature: 'Dedicated onboarding' },
         ],
         cta: {
-          title: 'Talk to sales',
+          title: 'Contact us',
           url: '/pages/contact',
           openInNewWindow: false,
         },
         featured: false,
       },
     ],
-    note: 'Prices in USD. VAT may apply.',
+    note: 'Demo pricing table — sample plans for your own site. Headcode CMS v4 itself is MIT-licensed open source and free to self-host.',
   },
 }
 
 export const defaultPricingText = {
   name: text.name,
   data: {
-    content: `## What is included in every plan
+    content: `## About this demo pricing page
 
-We do not gate the engine behind a paywall. The schema, the typed API, the admin UI, and the MCP server are part of every plan, including the free tier.
+This page demonstrates the \`plans\` section from \`headcode/sections.ts\`. Replace the sample tiers above with your own product pricing via the [Admin UI](/admin) or by asking your MCP agent to draft new plans.
 
-Paid plans add the things teams need once they leave a single workspace: more collaborators, draft branches with review, priority support, and the compliance surface enterprises need from a content platform.
+### Headcode CMS licensing
 
-### Common questions
+- **Is Headcode CMS free?** Yes. Headcode CMS v4 is MIT-licensed open source. You only pay for your own hosting (for example a small ARM64 server for the Rust backend and Vercel for the Next.js site).
+- **Do AI agents cost extra?** No. Agents authenticate via OAuth 2.1 through your own Better Auth service and use the same role system as human editors.
+- **How do I remove or edit this page?** Open \`/pricing\` in the [Admin UI](/admin) or ask your connected MCP client to update the \`pricing\` global.
 
-- **Can I switch plans later?** Yes, upgrade or downgrade at any time. Changes prorate to the day.
-- **Do agents count as editors?** No. Agents authenticate with their own scoped identity and do not consume an editor seat.
-- **Is there an open source option?** The runtime and admin are open source. The hosted plans add the parts most teams do not want to operate themselves.
-- **What about non-profits and education?** We offer 50% off Team plans for verified non-profits and accredited educational institutions.
-
-Still have questions? [Reach out](/pages/contact).`,
+Have questions? [Read the docs](/docs) or [get in touch](/pages/contact).`,
   },
 }
 
 export const defaultDocsMeta = {
   name: 'meta',
   data: {
-    title: 'Documentation - Headcode',
+    title: 'Documentation - Headcode CMS v4',
     description:
-      'Install Headcode through your coding agent, the skills CLI, or by hand. Then point it at your collections and start shipping.',
+      'Run Headcode CMS v4 locally, generate your JSON Schema, connect an OAuth 2.1 MCP client, and deploy the Rust backend on Uncloud with Next.js on Vercel.',
   },
 }
 
 export const defaultDocsHero = {
   name: hero.name,
   data: {
-    eyebrow: 'Docs',
+    eyebrow: 'Docs · v4',
     eyebrowIcon: 'book-open',
     title: 'Documentation',
     description:
-      'Install Headcode through your coding agent, the skills CLI, or by hand. Then point it at your collections and start shipping.',
+      'Run the Rust MCP backend and Next.js starter locally, define sections as Zod schemas, connect your agent over OAuth 2.1, and deploy to your own server.',
     primaryButton: {
-      title: 'Install Headcode',
+      title: 'Quickstart',
       url: '#install',
       openInNewWindow: false,
     },
@@ -428,60 +424,66 @@ export const defaultDocs = [
   {
     name: text.name,
     data: {
-      content: `## Fast local install
+      content: `## Local quickstart
 
-Use this path for a new local project on \`http://localhost:3074\`. Draft content is served on \`http://draft.localhost:3074\`.
+Headcode CMS v4 splits cleanly into two parts: a single-tenant Rust MCP backend (\`apps/backend\` on port \`3080\` with embedded Turso) and a plain Next.js site (\`apps/base\` on port \`3082\`).
 
 \`\`\`bash
-npx degit headcodecms/headcodecms/apps/local my-site
-cd my-site
+git clone -b v4 https://github.com/headcodecms/headcodecms.git
+cd headcodecms
 pnpm install
+pnpm dev
 \`\`\`
 
-Add the values to \`.env.local\`:
+Generate the JSON Schema and seed content from \`apps/base\`, load them into Turso, and mint your first zero-PII admin invite:
 
-\`\`\`env
-BETTER_AUTH_SECRET=at-least-32-characters
-ALLOWED_MCP_TOKENS=a-random-token
-NEXT_PUBLIC_SITE_URL=http://localhost:3074
-NEXT_PUBLIC_HEADCODE_VERSION=auto
-NEXT_PUBLIC_HEADCODE_DRAFT_HOSTS=draft.localhost
+\`\`\`bash
+pnpm --dir apps/base schema
+cd apps/backend
+cargo run -- schema ../base/headcode.schema.json
+cargo run -- seed ../base/headcode.seed.json
+cargo run -- invite create admin "Owner"
 \`\`\`
 
-Start the app with \`pnpm dev\`, run \`pnpm seed\` once to create the tables and sample content, then open \`http://localhost:3074/admin\` and create an account. The first account becomes the editor; later accounts can read until an editor activates them.
+Open the printed \`/admin?invite=<token>\` link in your browser to sign in through Better Auth and claim the initial admin role.
 
-### Production build
+### Signed live cache revalidation
 
-This app runs on your laptop: \`pnpm build && pnpm start\` is the production build. All data is in \`storage/\` (database and images). To host it on your own server, build the setup from this app; the README lists what it needs (secret, persistent \`storage/\`, one process, HTTPS).
+When you publish in Headcode, the backend sends a signed \`POST\` request (\`x-mstack-signature\` and \`x-mstack-timestamp\`) to your Next.js site so cached pages refresh immediately:
 
-MCP clients sign in with OAuth: Better Auth is the authorization server and supports Client ID Metadata Documents and Dynamic Client Registration. Clients without OAuth can send a bearer token from \`ALLOWED_MCP_TOKENS\`. Use separate MCP client names for draft and live hosts, for example \`headcode-draft\` and \`headcode-live\`.`,
+\`\`\`bash
+echo "HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)" >> apps/base/.env.local
+cd apps/backend
+HEADCODE_REVALIDATE_SECRET="$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)" \\
+  cargo run -- site http://localhost:3082/api/revalidate
+\`\`\``,
     },
   },
   {
     name: snippet.name,
     data: {
-      title: 'Install with your coding agent',
+      title: 'Connect an MCP client',
       description:
-        'Drop the install prompt into Claude Code, Cursor, or any MCP-aware agent. The agent reads your package manager, runs the install, and wires up the workspace.',
-      icon: 'none',
+        'Point any OAuth 2.1 MCP client at your backend /mcp endpoint. The server advertises Protected Resource Metadata so clients discover your Better Auth login flow automatically.',
+      icon: 'network',
       tabs: [
+        {
+          value: 'opencode',
+          label: 'OpenCode',
+          command:
+            'opencode mcp add --global headcode --url https://v4-api.headcodecms.com/mcp && opencode mcp auth headcode',
+        },
         {
           value: 'claude',
           label: 'Claude Code',
           command:
-            'Install Headcode in this repo and wire up an empty workspace called "acme-marketing".',
+            'claude mcp add --transport http headcode https://v4-api.headcodecms.com/mcp',
         },
         {
-          value: 'cursor',
-          label: 'Cursor',
+          value: 'smoke',
+          label: 'Smoke test',
           command:
-            '/headcode install - set up a new workspace called "acme-marketing".',
-        },
-        {
-          value: 'codex',
-          label: 'Codex',
-          command:
-            'Add Headcode to this project, create a workspace named "acme-marketing", and commit the config.',
+            'node apps/backend/scripts/smoke.mjs https://v4-api.headcodecms.com/mcp',
         },
       ],
     },
@@ -489,47 +491,20 @@ MCP clients sign in with OAuth: Better Auth is the authorization server and supp
   {
     name: snippet.name,
     data: {
-      title: 'Install a skill',
+      title: 'Self-host with Docker / Uncloud',
       description:
-        'Skills extend Headcode with first-party recipes - image pipelines, redirects, sitemap generation. Install them with one command and the agent picks them up.',
-      icon: 'none',
+        'Deploy the Rust backend with persistent /data storage alongside a shared mstack-auth service, or enable the bundled auth profile for standalone setups.',
+      icon: 'rocket',
       tabs: [
         {
-          value: 'claude',
-          label: 'Claude Code',
-          command: 'claude skill add @headcode/sitemap',
+          value: 'standalone',
+          label: 'With bundled auth',
+          command: 'docker compose --profile with-auth up -d',
         },
         {
-          value: 'cli',
-          label: 'CLI',
-          command: 'pnpm dlx headcode skill add @headcode/sitemap',
-        },
-      ],
-    },
-  },
-  {
-    name: snippet.name,
-    data: {
-      title: 'Manual installation',
-      description:
-        'Copy the local app, seed the SQLite database, and run it with Node. This is the same path coding agents should use.',
-      icon: 'none',
-      tabs: [
-        {
-          value: 'pnpm',
-          label: 'pnpm',
-          command:
-            'npx degit headcodecms/headcodecms/apps/local my-site && cd my-site && pnpm install',
-        },
-        {
-          value: 'seed',
-          label: 'Seed',
-          command: 'pnpm dev & pnpm seed http://localhost:3074',
-        },
-        {
-          value: 'start',
-          label: 'Start',
-          command: 'pnpm build && pnpm start',
+          value: 'shared',
+          label: 'Shared cluster auth',
+          command: 'uc deploy -f compose.yaml',
         },
       ],
     },
@@ -537,15 +512,15 @@ MCP clients sign in with OAuth: Better Auth is the authorization server and supp
   {
     name: imageText.name,
     data: {
-      eyebrow: 'Architecture',
-      title: 'Three layers, one source of truth',
+      eyebrow: 'Backend',
+      title: 'Single-tenant Rust on mstack',
       description:
-        'A typed schema lives in your repo. The runtime exposes that schema as a typed API, an admin UI, and an MCP server. Every consumer reads the same model.',
+        'Built with axum, rmcp (with skills-fs), and native embedded Turso. Media uploads are validated by magic bytes and served from a persistent local volume at /media.',
       image: null,
       reversed: false,
       action: {
-        title: 'Read more',
-        url: '/docs',
+        title: 'Read overview',
+        url: '/',
         openInNewWindow: false,
       },
     },
@@ -554,9 +529,9 @@ MCP clients sign in with OAuth: Better Auth is the authorization server and supp
     name: imageText.name,
     data: {
       eyebrow: 'Drafts and review',
-      title: 'Agents draft, humans publish',
+      title: 'Snapshots, preview links, and rollback',
       description:
-        'Writes land on a draft branch by default. Reviewers see the diff plus the rendered preview, then publish or reject. The same flow applies whether the author is human or agent.',
+        'All edits modify draft state first. Share a rotatable preview token for live Next.js draft rendering, publish atomically into a versioned snapshot, or roll back anytime.',
       image: null,
       reversed: true,
       action: {
@@ -569,14 +544,14 @@ MCP clients sign in with OAuth: Better Auth is the authorization server and supp
   {
     name: imageText.name,
     data: {
-      eyebrow: 'Edge delivery',
-      title: 'Cached at the edge, revalidated on publish',
+      eyebrow: 'Frontend',
+      title: 'Plain Next.js with instant revalidation',
       description:
-        'Published content is cached at the edge. Publishing triggers tag-scoped revalidation so changes propagate in under a second without a full deploy.',
+        'Your site reads published content from /live with Next.js use cache and optimizes images from /media via Vercel Image Optimization. No vendor SDK lock-in.',
       image: null,
       reversed: false,
       action: {
-        title: 'View pricing',
+        title: 'See demo pricing',
         url: '/pricing',
         openInNewWindow: false,
       },
@@ -585,31 +560,50 @@ MCP clients sign in with OAuth: Better Auth is the authorization server and supp
   {
     name: code.name,
     data: {
-      title: 'Configure your workspace',
+      title: 'Model sections and collections in TypeScript',
       description:
-        'config.ts is the entrypoint. Declare collections, globals, the preview URL, and any agent capabilities. Everything else is derived from this file.',
+        'Define reusable sections with Zod helpers in headcode/sections.ts and wire them into globals and collections in headcode/config.ts.',
       files: [
         {
-          value: 'config',
-          filename: 'config.ts',
+          value: 'sections',
+          filename: 'headcode/sections.ts',
           language: 'typescript',
-          code: `import { defineConfig } from 'headcode'
+          code: `import { LinkField, TextareaField, TextField } from './fields.ts'
 
-export default defineConfig({
-  workspace: 'acme-marketing',
-  globals: ['header', 'footer', 'homepage'],
-})`,
+export const hero = {
+  name: 'hero',
+  label: 'Hero',
+  fields: {
+    eyebrow: TextField({ label: 'Eyebrow' }),
+    title: TextField({ label: 'Title' }),
+    description: TextareaField({ label: 'Description' }),
+    primaryButton: LinkField({ label: 'Primary Button' }),
+  },
+}`,
         },
         {
-          value: 'schema',
-          filename: 'collections/blog.ts',
+          value: 'config',
+          filename: 'headcode/config.ts',
           language: 'typescript',
-          code: `import { defineCollection, field } from 'headcode'
+          code: `import { hero, meta, text } from './sections.ts'
 
-export const blog = defineCollection({
-  name: 'blog',
-  slug: field.slug({ from: 'title' }),
-})`,
+export const headcodeConfig = {
+  collections: [
+    {
+      slug: 'blog',
+      sections: [meta, hero, text],
+      defaults: [],
+    },
+  ],
+  globals: [
+    {
+      slug: 'home',
+      path: '/',
+      sections: [meta, hero, text],
+      defaults: [],
+    },
+  ],
+}`,
         },
       ],
     },
@@ -617,19 +611,21 @@ export const blog = defineCollection({
   {
     name: snippet.name,
     data: {
-      title: 'What you should run next',
+      title: 'Verify before shipping',
       description:
-        'A short checklist to confirm everything is wired correctly before you invite the rest of the team.',
+        'Run linting, typechecking, Rust tests, and the MCP smoke check before committing or deploying.',
+      icon: 'check',
       tabs: [
         {
-          value: 'pnpm',
-          label: 'pnpm',
-          command: 'pnpm dlx headcode doctor',
+          value: 'workspace',
+          label: 'Monorepo checks',
+          command: 'pnpm lint && pnpm typecheck && pnpm test',
         },
         {
-          value: 'npm',
-          label: 'npm',
-          command: 'npx headcode doctor',
+          value: 'backend',
+          label: 'Rust checks',
+          command:
+            'cd apps/backend && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test',
         },
       ],
     },
@@ -639,9 +635,9 @@ export const blog = defineCollection({
     data: {
       content: `## Where to go from here
 
-[The blog](/blog) has deeper write-ups on the architecture decisions and the migration guides we hand to teams moving from a legacy CMS. [The admin](/admin) is where you spend your time once Headcode is running.
-
-Stuck? [Open the contact page](/pages/contact).`,
+- Explore the [Admin UI](/admin) to edit drafts, upload media, publish snapshots, and create zero-PII team invites.
+- Read the [Blog](/blog) for examples of collection entries.
+- Check the [Demo Pricing](/pricing) page to see the reusable \`plans\` section in action.`,
     },
   },
 ]
@@ -651,9 +647,9 @@ export const defaultBlogMeta = {
   data: {
     title: 'Field notes from Headcode',
     description:
-      'Engineering posts, product thinking, and the occasional opinion piece from the team building the agentic content platform.',
+      'Engineering notes and guides on building agent-native websites with Headcode CMS v4, Rust MCP services, and Next.js.',
     summary:
-      'Engineering posts, product thinking, and the occasional opinion piece from the team building the agentic content platform.',
+      'Engineering notes and guides on building agent-native websites with Headcode CMS v4, Rust MCP services, and Next.js.',
     category: 'engineering',
     author: 'Headcode Team',
     publishedAt: Date.parse('2026-11-01T00:00:00Z'),
@@ -669,7 +665,7 @@ export const defaultBlogHero = {
     eyebrowIcon: 'newspaper',
     title: 'Field notes from Headcode',
     description:
-      'Engineering posts, product thinking, and the occasional opinion piece from the team building the agentic content platform.',
+      'Engineering notes and guides on building agent-native websites with Headcode CMS v4, Rust MCP services, and Next.js.',
     primaryButton: {
       title: 'Read article',
       url: '/blog',
