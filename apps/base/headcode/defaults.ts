@@ -429,7 +429,7 @@ export const defaultDocs = [
 Headcode CMS v4 splits cleanly into two parts: a single-tenant Rust MCP backend (\`apps/backend\` on port \`3080\` with embedded Turso) and a plain Next.js site (\`apps/base\` on port \`3082\`).
 
 \`\`\`bash
-git clone -b v4 https://github.com/headcodecms/headcodecms.git
+git clone https://github.com/headcodecms/headcodecms.git
 cd headcodecms
 pnpm install
 pnpm dev

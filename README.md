@@ -2,7 +2,7 @@
 
 Turn a vibe-coded website into a real CMS: agents edit content through MCP, people use a simple admin UI, and changes go through draft and publish. A text change is no longer a deployment.
 
-**Version 4 (single-tenant on [`mstack`](https://github.com/markustripp/mstack)) is in development on this branch.** Version 3 is on [`v3`](https://github.com/headcodecms/headcodecms/tree/v3); version 2 is the [`2.1.0`](https://github.com/headcodecms/headcodecms/tree/2.1.0) tag.
+**Version 4 (single-tenant on [`mstack`](https://github.com/markustripp/mstack)) is the current release on `main`.** Version 3 is on [`v3`](https://github.com/headcodecms/headcodecms/tree/v3); version 2 is on [`v2`](https://github.com/headcodecms/headcodecms/tree/v2) / the [`2.1.0`](https://github.com/headcodecms/headcodecms/tree/2.1.0) tag.
 
 ## Architecture
 

@@ -1,6 +1,6 @@
 # Headcode CMS monorepo – Agent Guide
 
-Version 4, in development on the `v4` branch (built on `markustripp/mstack`, single-tenant). Version 3 is on the `v3` branch; Version 2 is the `2.1.0` tag.
+Version 4 (built on `markustripp/mstack`, single-tenant) is the current release on `main`. Version 3 is on the `v3` branch; Version 2 is on the `v2` branch (`2.1.0` tag).
 
 - `apps/backend`: Single-tenant Rust crate `headcode` on `mstack` (`axum`, `rmcp 3.11` with `skills-fs`, native embedded `turso 0.9`, multi-issuer JWKS `sub`-only auth, zero-PII one-time invite membership, local-volume `/media` storage, transactional Pub/Sub outbox). Runs locally or in a container on Uncloud/Hetzner ARM64.
 - Auth: Shared Better Auth OAuth 2.1 + Agent Auth service from `mstack/services/auth` (deployed once per cluster, or automatically alongside `headcode` via `compose.yaml --profile with-auth` for single-CMS setups).
