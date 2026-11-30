@@ -18,7 +18,7 @@ export function Header() {
             </a>
           ))}
         </nav>
-        <Link href="/#start" className={cn(buttonVariants(), "hidden h-9 rounded-none px-4 text-sm md:inline-flex")}>
+        <Link href="/docs" className={cn(buttonVariants(), "hidden h-9 rounded-none px-4 text-sm md:inline-flex")}>
           Get started
         </Link>
         <MobileMenu />

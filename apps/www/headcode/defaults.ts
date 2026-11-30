@@ -1,4 +1,10 @@
-import { demoMcpUrl, demoUrl, mstackRepoUrl, repoUrl } from '../lib/docs.ts'
+import {
+  demoMcpUrl,
+  demoUrl,
+  mstackRepoUrl,
+  repoUrl,
+  rmcpRepoUrl,
+} from '../lib/docs.ts'
 import {
   articleMeta,
   code,
@@ -14,9 +20,9 @@ import {
 export const defaultHomeMeta = {
   name: meta.name,
   data: {
-    title: 'Headcode CMS — Agentic Web CMS built on mstack',
+    title: 'Headcode CMS · Rust MCP CMS built on mstack',
     description:
-      'Open-source Rust MCP CMS with embedded Turso, OAuth 2.1, zero-PII invites, and a plain Next.js frontend. Agents edit over MCP, editors review and publish.',
+      'Open-source, EU-compliant Rust MCP CMS built on mstack with embedded Turso, rmcp (Skills over MCP), OAuth 2.1 via Better Auth, and a plain Next.js frontend.',
   },
 }
 
@@ -24,20 +30,21 @@ export const defaultHomeHero = {
   name: homeHero.name,
   data: {
     facts: [
-      { label: 'Free and open source' },
-      { label: 'Built on mstack' },
+      { label: 'Free & open source (MIT)' },
+      { label: 'Built on mstack (Rust)' },
+      { label: 'EU-compliant · Own servers' },
     ],
-    title: 'You vibe-coded your website. Now give it a *real* CMS.',
+    title: 'A *real* CMS on a Rust MCP core.',
     description:
-      'Headcode turns your static website into a fast content platform with a small Rust core. Agents edit it over MCP, your team in a simple admin. Every line is yours.',
+      'Headcode turns your static website into a fast content platform powered by mstack: a secure, performant, scalable, and low-cost Rust MCP backend. Agents edit over MCP, your team in a simple admin. EU-compliant by design, running on European servers or your own hardware, with every component free and open source.',
     primaryButton: {
-      title: 'Start in 5 minutes',
-      url: '/articles/install-headcode',
+      title: 'Get started',
+      url: '/docs',
       openInNewWindow: false,
     },
     secondaryButton: {
-      title: 'Try the read-only demo',
-      url: '/articles/try-the-demo',
+      title: 'Try read-only demo',
+      url: '#try',
       openInNewWindow: false,
     },
   },
@@ -51,11 +58,11 @@ export const defaultFeatureRows = [
       theme: 'theme-black',
       imageSide: 'right',
       visual: 'try',
-      tagline: 'Try it, read-only',
-      title: 'Look around before you *install* anything.',
-      text: 'The live Headcode demo is open to everyone: the website, /admin, and the MCP server. Connect Claude Code, Codex, OpenCode, Claude, or ChatGPT over OAuth 2.1 with your email. No API key to copy. You see everything and change nothing.',
+      tagline: 'Live demo · Read-only',
+      title: 'Try the live demo. *Read-only*.',
+      text: 'Open the real website and /admin, or connect Claude, ChatGPT or OpenCode to our live MCP server using your email via OAuth, with nothing to install and no API key to copy. You can inspect every page, schema and MCP tool freely; writes are simply locked so anyone can explore safely.',
       cta: {
-        title: 'How to try it',
+        title: 'How to try the demo',
         url: '/articles/try-the-demo',
         openInNewWindow: false,
       },
@@ -65,69 +72,15 @@ export const defaultFeatureRows = [
   {
     name: featureRow.name,
     data: {
-      anchor: 'agents',
+      anchor: 'mstack',
       theme: 'theme-gray',
       imageSide: 'left',
-      visual: 'agents',
-      tagline: 'Made for agents',
-      title: 'First desktop. Then mobile. Now *agents*.',
-      text: 'Every new kind of visitor changed how websites are built. Mobile brought responsive design. Agents need clean text to read and typed tools to work with. Headcode serves every page as Markdown (?md), publishes /llms.txt, and exposes 23 MCP tools plus built-in skills.',
-      cta: {
-        title: 'Why software moves behind MCP',
-        url: '/articles/software-is-moving-behind-mcp',
-        openInNewWindow: false,
-      },
-      showAllFeaturesLink: true,
-    },
-  },
-  {
-    name: featureRow.name,
-    data: {
-      anchor: 'seo',
-      theme: 'theme-white',
-      imageSide: 'right',
-      visual: 'search',
-      tagline: 'SEO and GEO',
-      title: 'Built to be found. By Google and *by AI*.',
-      text: 'Every page ships with clean metadata, canonical URLs, a dynamic sitemap, and Markdown output for assistants. That is what search engines rank and what Claude, ChatGPT, and Perplexity quote when they recommend you.',
-      cta: {
-        title: 'Explore features',
-        url: '/features',
-        openInNewWindow: false,
-      },
-      showAllFeaturesLink: true,
-    },
-  },
-  {
-    name: featureRow.name,
-    data: {
-      anchor: 'publishing',
-      theme: 'theme-gray',
-      imageSide: 'left',
-      visual: 'publish',
-      tagline: 'Team and publishing',
-      title: 'Edit content, *not code*.',
-      text: 'A static site from a coding agent works until the first edit. Every typo fix becomes a commit and a deploy. With Headcode, your team and your agents edit one draft, check the live preview link, and publish once with signed cache revalidation.',
-      cta: {
-        title: 'Read the publishing guide',
-        url: '/docs/publishing',
-        openInNewWindow: false,
-      },
-      showAllFeaturesLink: true,
-    },
-  },
-  {
-    name: featureRow.name,
-    data: {
-      anchor: 'rust',
-      theme: 'theme-white',
-      imageSide: 'right',
       visual: 'rust',
-      tagline: 'Built in Rust on mstack',
+      tagline: 'Built in Rust',
       title: 'A small core, *written in Rust*.',
-      text: 'Headcode is a single-tenant Rust binary with rmcp and embedded Turso. It boots in ~14 ms, idles at ~8 MB of RAM, verifies every OAuth 2.1 JWT itself without storing PII, validates every write against your Zod JSON Schema, and fits 100+ services on one €4 ARM server.',
+      text: `Under the hood, Headcode runs as one Rust binary built on [mstack](${mstackRepoUrl}) and [rmcp](${rmcpRepoUrl}) (the official Rust SDK for MCP, including Skills over MCP), with embedded Turso and OAuth 2.1 via Better Auth. It boots in ~14 ms in ~8 MB of RAM and validates every write against your schema.`,
       cta: {
-        title: 'Inside mstack',
+        title: 'Why I built mstack',
         url: '/articles/why-mstack-is-single-tenant-rust',
         openInNewWindow: false,
       },
@@ -137,19 +90,19 @@ export const defaultFeatureRows = [
   {
     name: featureRow.name,
     data: {
-      anchor: 'operations',
-      theme: 'theme-gray',
-      imageSide: 'left',
-      visual: 'ops',
-      tagline: 'Run by your agent',
-      title: 'Skip the dashboards. *Just ask*.',
-      text: 'Connect Uncloud, Hetzner, GitHub, and Vercel CLIs to your coding agent once, with secrets kept safe in 1Password. From then on servers, DNS, backups, and deploys are a conversation — no click-ops dashboards to babysit.',
+      anchor: 'eu-gdpr',
+      theme: 'theme-white',
+      imageSide: 'right',
+      visual: 'eu',
+      tagline: 'EU-compliant & self-hosted',
+      title: 'GDPR-ready by design. *Your* servers.',
+      text: 'Every component is free and permissively open source (MIT and Apache 2.0). Backends store no personal data (no emails or user profiles), isolate each site or service in its own Rust container and Turso file, and run on German Hetzner servers (~€6 a month) or your own on-premises hardware, with no US SaaS lock-in and no per-seat fees.',
       cta: {
-        title: 'Install Headcode',
-        url: '/articles/install-headcode',
+        title: 'Why it fits European companies',
+        url: '/articles/eu-gdpr-compliant-headcode-mstack',
         openInNewWindow: false,
       },
-      showAllFeaturesLink: true,
+      showAllFeaturesLink: false,
     },
   },
 ]
@@ -157,17 +110,17 @@ export const defaultFeatureRows = [
 export const defaultCtaBand = {
   name: ctaBand.name,
   data: {
-    title: 'Your website deserves a *real* CMS.',
+    title: 'A *real* CMS on a Rust MCP core.',
     description:
       'One Rust binary with embedded Turso, a plain Next.js site, and an MCP server your agents already know how to use.',
     primaryButton: {
-      title: 'Install Headcode',
-      url: '/articles/install-headcode',
+      title: 'Get started',
+      url: '/docs',
       openInNewWindow: false,
     },
     secondaryButton: {
-      title: 'Try the read-only demo',
-      url: '/articles/try-the-demo',
+      title: 'Try read-only demo',
+      url: '#try',
       openInNewWindow: false,
     },
   },
@@ -177,7 +130,6 @@ export const defaultHomeSections = [
   defaultHomeMeta,
   defaultHomeHero,
   ...defaultFeatureRows,
-  defaultCtaBand,
 ]
 
 export const defaultLlmsTxt = {
@@ -185,7 +137,7 @@ export const defaultLlmsTxt = {
   data: {
     content: `# Headcode CMS
 
-> Headcode CMS is an open-source, single-tenant Rust MCP content platform built on mstack (embedded Turso, Better Auth OAuth 2.1, zero-PII invites) paired with a plain Next.js frontend.
+> Headcode CMS is an open-source, EU-compliant, single-tenant Rust MCP content platform built on mstack (embedded Turso, rmcp with Skills over MCP, Better Auth OAuth 2.1, no personal data stored in backends) paired with a plain Next.js frontend.
 
 ## Summary
 

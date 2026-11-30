@@ -89,6 +89,7 @@ export const featureRow = {
         { label: 'Publishing', value: 'publish' },
         { label: 'Rust core', value: 'rust' },
         { label: 'Agent operations', value: 'ops' },
+        { label: 'EU & GDPR', value: 'eu' },
       ],
       defaultValue: 'try',
     }),

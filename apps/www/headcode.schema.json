@@ -199,6 +199,10 @@
             {
               "label": "Agent operations",
               "value": "ops"
+            },
+            {
+              "label": "EU & GDPR",
+              "value": "eu"
             }
           ],
           "type": "string",
@@ -208,7 +212,8 @@
             "search",
             "publish",
             "rust",
-            "ops"
+            "ops",
+            "eu"
           ]
         },
         "tagline": {

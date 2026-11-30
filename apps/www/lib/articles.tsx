@@ -45,7 +45,7 @@ export const authors: Author[] = [
     name: 'Markus Tripp',
     initials: 'MT',
     role: 'Creator of Headcode CMS & mstack',
-    bio: '25 years building enterprise software, e-commerce and web platforms — from Java EE at Sony and Fabasoft to Shopify Plus for SodaStream and Censhare DAM for XXXLutz. Now building Rust MCP infrastructure and Headcode CMS.',
+    bio: '25 years building enterprise software, e-commerce and web platforms, including work for brands like Sony and SodaStream / Pepsi. Now building Rust MCP infrastructure and Headcode CMS.',
     profile: { network: 'LinkedIn', url: 'https://www.linkedin.com/in/markustripp/' },
     links: [
       { label: 'Medium', url: 'https://medium.com/@markustripp' },
@@ -78,7 +78,7 @@ export const tags: Tag[] = [
     name: 'AI Infrastructure',
     label: 'Infrastructure',
     description:
-      'Agentic software architecture, MCP and CLI surfaces, short-lived tokens, zero-PII auth, and self-hosted operations.',
+      'Agentic software architecture, MCP and CLI surfaces, short-lived tokens, privacy-first auth, and self-hosted operations.',
     theme: 'theme-black',
   },
   {

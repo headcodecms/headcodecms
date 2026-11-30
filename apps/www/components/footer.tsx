@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { demoUrl, mstackRepoUrl, repoUrl } from '@/lib/docs'
+import { demoUrl, mstackRepoUrl, repoUrl, rmcpRepoUrl } from '@/lib/docs'
 
 const columns = [
   {
@@ -18,6 +18,7 @@ const columns = [
       { label: 'Articles', href: '/articles' },
       { label: 'Headcode on GitHub', href: repoUrl, external: true },
       { label: 'mstack on GitHub', href: mstackRepoUrl, external: true },
+      { label: 'rmcp (Rust MCP SDK)', href: rmcpRepoUrl, external: true },
       { label: 'llms.txt', href: '/llms.txt' },
     ],
   },

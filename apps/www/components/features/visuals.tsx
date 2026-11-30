@@ -36,15 +36,15 @@ export function TwoWaysVisual() {
 
 export function RolesVisual() {
   const people = [
-    { initial: "M", name: "Markus", note: "markus@mywebsite.com", role: "Admin" },
-    { initial: "A", name: "Anna", note: "anna@mywebsite.com", role: "Editor" },
-    { initial: "C", name: "Claude", note: "connected by Anna", role: "Editor", agent: true },
-    { initial: "T", name: "Tom", note: "invited, not signed in yet", role: "Invited" },
+    { initial: "M", name: "Owner", note: "id: usr_9f2a… · no email in DB", role: "Admin" },
+    { initial: "A", name: "Anna", note: "id: usr_4b1c… · redeemed invite", role: "Editor" },
+    { initial: "C", name: "Claude", note: "OAuth 2.1 · acting as Anna", role: "Editor", agent: true },
+    { initial: "T", name: "Tom", note: "one-time invite link · 24h", role: "Invited" },
   ]
   return (
     <Panel>
       <div className="flex flex-col gap-4 text-sm">
-        <p className="type-label text-muted-foreground">Who can change content</p>
+        <p className="type-label text-muted-foreground">Privacy-first access control</p>
         <ul className="flex flex-col gap-3">
           {people.map((p) => (
             <li key={p.name} className="flex items-center gap-3">
@@ -58,7 +58,7 @@ export function RolesVisual() {
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium">{p.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{p.note}</span>
+                <span className="truncate font-mono text-[11px] text-muted-foreground">{p.note}</span>
               </span>
               <span
                 className={cn(
@@ -72,7 +72,7 @@ export function RolesVisual() {
           ))}
         </ul>
         <p className="rounded-sm bg-foreground/[0.06] px-3 py-2.5 text-xs text-muted-foreground">
-          Markus asked Claude: “Make tom@mywebsite.com an editor.” Tom gets the role on the first sign-in.
+          The CMS stores only anonymous user IDs and hashed one-time invites. No email table to leak.
         </p>
       </div>
     </Panel>
@@ -179,10 +179,10 @@ export function SpeedVisual() {
 
 export function OwnershipVisual() {
   const accounts = [
-    { name: "GitHub", what: "Your code" },
-    { name: "Vercel", what: "Your hosting" },
-    { name: "Neon", what: "Your content" },
-    { name: "Better Auth", what: "Your logins" },
+    { name: "GitHub", what: "Your code & schema" },
+    { name: "Uncloud (ARM64)", what: "Rust backend + Turso .db" },
+    { name: "Better Auth", what: "Shared OAuth 2.1 login" },
+    { name: "Next.js", what: "Self-hosted or Vercel" },
   ]
   return (
     <Panel>
@@ -197,7 +197,7 @@ export function OwnershipVisual() {
           ))}
         </ul>
         <div className="flex items-center justify-between rounded-sm bg-foreground px-4 py-3 text-background">
-          <span>Headcode license</span>
+          <span>Headcode &amp; mstack</span>
           <span className="font-mono">€0 · MIT</span>
         </div>
       </div>

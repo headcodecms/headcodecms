@@ -1,17 +1,20 @@
 const paragraphs = [
-  "For most of my career I've customized enterprise content platforms for publishers and brands. They are powerful, but heavy, expensive and slow to change.",
-  "Today anyone can prompt a beautiful website in an afternoon. What's missing is the part I know best: a clean content model, editing for real people, and a setup that still holds up in year three.",
-  "Headcode is that missing part. Open source, Next.js for the site, a small Rust core for the content, and designed to be set up by an AI agent that asks the right questions first.",
+  'For twenty-five years I have built enterprise software, e-commerce platforms and content systems, including work for brands like Sony and SodaStream / Pepsi.',
+  'With coding agents, most simple websites no longer need a CMS at all. A CMS only earns its place when multiple people and AI agents edit the same content and need a clean draft, preview, and publish boundary.',
+  'Just as importantly, Headcode shows in practice what mstack and mstack-hub make possible for companies: fast, privacy-first, EU-compliant Rust MCP backends running on European servers or your own hardware for a few euros a month.',
 ]
 
 export function Story() {
   return (
     <section id="story" className="theme-sky section-y">
       <div className="container-page grid gap-12 md:grid-cols-12">
-        <p className="type-label text-muted-foreground md:col-span-3">Why I build Headcode</p>
+        <p className="type-label text-muted-foreground md:col-span-3">
+          Why I build Headcode
+        </p>
         <div className="flex flex-col gap-10 md:col-span-9">
           <blockquote className="type-h2 max-w-[24ch]">
-            “I&apos;ve built content systems for twenty years. Then <em>AI</em> changed how websites are made.”
+            “I&apos;ve built enterprise platforms for twenty-five years. Now{' '}
+            <em>mstack</em> and agents rewrite the stack.”
           </blockquote>
           <div className="grid gap-8 md:grid-cols-2">
             {paragraphs.map((p) => (
@@ -27,7 +30,7 @@ export function Story() {
             <div>
               <p className="font-medium">
                 <a
-                  href="https://x.com/markustripp"
+                  href="https://www.linkedin.com/in/markustripp/"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline-offset-4 hover:underline"
@@ -35,7 +38,9 @@ export function Story() {
                   Markus Tripp
                 </a>
               </p>
-              <p className="text-sm text-muted-foreground">Creator of Headcode CMS</p>
+              <p className="text-sm text-muted-foreground">
+                Creator of Headcode CMS &amp; mstack · Salzburg, Austria
+              </p>
             </div>
           </div>
         </div>

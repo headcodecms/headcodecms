@@ -26,10 +26,11 @@ export const docsPages = docsNav.flatMap((g) => g.pages.map((p) => ({ ...p, grou
 
 export const repoUrl = 'https://github.com/headcodecms/headcodecms'
 export const mstackRepoUrl = 'https://github.com/markustripp/mstack'
+export const rmcpRepoUrl = 'https://github.com/modelcontextprotocol/rust-sdk'
 const branch = 'main'
 export const readmeUrl = `${repoUrl}/tree/${branch}#readme`
 export const appUrl = (app: string) => `${repoUrl}/tree/${branch}/apps/${app}`
 
-// The public v4 demo: anyone can inspect the site, the admin, and the MCP server read-only.
+// The public demo: anyone can inspect the site, the admin, and the MCP server read-only.
 export const demoUrl = 'https://v4.headcodecms.com'
 export const demoMcpUrl = 'https://v4-api.headcodecms.com/mcp'
