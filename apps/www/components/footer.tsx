@@ -17,8 +17,11 @@ const columns = [
     links: [
       { label: 'Articles', href: '/articles' },
       { label: 'Headcode on GitHub', href: repoUrl, external: true },
+      { label: 'mstack & mstack-hub', href: 'https://mstack.mext.at', external: true },
       { label: 'mstack on GitHub', href: mstackRepoUrl, external: true },
+      { label: 'mstack-hub on GitHub', href: 'https://github.com/markustripp/mstack-hub', external: true },
       { label: 'rmcp (Rust MCP SDK)', href: rmcpRepoUrl, external: true },
+      { label: 'mext.at', href: 'https://mext.at', external: true },
       { label: 'llms.txt', href: '/llms.txt' },
     ],
   },
