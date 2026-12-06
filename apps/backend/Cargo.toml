@@ -23,7 +23,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "s
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 turso = { version = "0.9.0-pre.6", default-features = false }
-uuid = { version = "1.29.2", features = ["v4", "serde"] }
+uuid = { version = "1.29.2", features = ["v4", "v7", "serde"] }
 
 [profile.release]
 strip = true

@@ -27,6 +27,7 @@ use crate::cms::{
     types::*,
 };
 use crate::kit::{
+    audit::{AccessKind, ToolCall},
     auth::{self, Caller},
     db::{self, Db},
     events,
@@ -34,6 +35,8 @@ use crate::kit::{
     members::{self, MemberUpdate, Role},
     storage::LocalStorage,
 };
+
+const SERVICE_NAME: &str = "headcode";
 
 pub mod http;
 pub mod schema;
@@ -97,9 +100,15 @@ pub struct Cms {
 struct Access<'a> {
     caller: &'a Caller,
     role: Option<Role>,
+    call: ToolCall,
 }
 
 impl Access<'_> {
+    fn with_target(mut self, target_id: impl Into<String>) -> Self {
+        self.call.set_target(target_id);
+        self
+    }
+
     fn require(&self, role: Role, action: &str) -> Result<(), ErrorData> {
         if self.role >= Some(role) {
             return Ok(());
@@ -108,7 +117,7 @@ impl Access<'_> {
             Role::Editor => "members",
             Role::Admin => "admins",
         };
-        Err(refused(format!(
+        Err(self.call.deny(&format!(
             "Only {who} can {action}. An admin can create a one-time invite with invite_create."
         )))
     }
@@ -118,6 +127,13 @@ impl Access<'_> {
             Version::Live => Ok(()),
             Version::Draft => self.require(Role::Editor, "read the draft"),
         }
+    }
+
+    async fn run<T, F>(self, fut: F) -> Result<T, ErrorData>
+    where
+        F: std::future::Future<Output = Result<T, ErrorData>>,
+    {
+        self.call.run(fut).await
     }
 }
 
@@ -211,10 +227,14 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Schema>, ErrorData> {
-        let _access = self.access(&parts).await?;
-        let conn = self.db.connect().map_err(internal)?;
-        let schema = load_schema(&conn).await?;
-        Ok(Json(schema.schema().clone()))
+        let access = self.access(&parts, "schema_get", AccessKind::Read).await?;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let schema = load_schema(&conn).await?;
+                Ok(Json(schema.schema().clone()))
+            })
+            .await
     }
 
     #[tool(
@@ -226,21 +246,28 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<PushParams>,
     ) -> Result<Json<Pushed>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "schema_push", AccessKind::Admin)
+            .await?;
         access.require(Role::Admin, "push the schema")?;
-        let schema = params.schema.compile().map_err(|problems| {
-            refused(format!("The schema is invalid:\n{}", problems.join("\n")))
-        })?;
-        let invalid = push_schema(&self.db, &schema, &access.caller.sub)
+        let caller = access.caller;
+        access
+            .run(async {
+                let schema = params.schema.compile().map_err(|problems| {
+                    refused(format!("The schema is invalid:\n{}", problems.join("\n")))
+                })?;
+                let invalid = push_schema(&self.db, &schema, &caller.sub)
+                    .await
+                    .map_err(internal)?;
+                let pushed = schema.schema();
+                Ok(Json(Pushed {
+                    sections: pushed.sections.len(),
+                    globals: pushed.globals.len(),
+                    collections: pushed.collections.len(),
+                    invalid,
+                }))
+            })
             .await
-            .map_err(internal)?;
-        let pushed = schema.schema();
-        Ok(Json(Pushed {
-            sections: pushed.sections.len(),
-            globals: pushed.globals.len(),
-            collections: pushed.collections.len(),
-            invalid,
-        }))
     }
 
     #[tool(
@@ -252,13 +279,19 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<ListParams>,
     ) -> Result<Json<Entries>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "entries_list", AccessKind::Read)
+            .await?;
         access.read(params.version)?;
-        let conn = self.db.connect().map_err(internal)?;
-        let entries = list_entries_summary(&conn, params.version)
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let entries = list_entries_summary(&conn, params.version)
+                    .await
+                    .map_err(internal)?;
+                Ok(Json(Entries { entries }))
+            })
             .await
-            .map_err(internal)?;
-        Ok(Json(Entries { entries }))
     }
 
     #[tool(
@@ -270,19 +303,26 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<GetParams>,
     ) -> Result<Json<Entry>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "entry_get", AccessKind::Read)
+            .await?
+            .with_target(&params.slug);
         access.read(params.version)?;
-        let conn = self.db.connect().map_err(internal)?;
-        fetch_entry(&conn, params.version.as_str(), &params.slug)
-            .await
-            .map_err(internal)?
-            .map(Json)
-            .ok_or_else(|| {
-                ErrorData::invalid_params(
-                    format!("No entry {} in {}.", params.slug, params.version.as_str()),
-                    None,
-                )
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                fetch_entry(&conn, params.version.as_str(), &params.slug)
+                    .await
+                    .map_err(internal)?
+                    .map(Json)
+                    .ok_or_else(|| {
+                        ErrorData::invalid_params(
+                            format!("No entry {} in {}.", params.slug, params.version.as_str()),
+                            None,
+                        )
+                    })
             })
+            .await
     }
 
     #[tool(
@@ -294,45 +334,53 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<UpdateParams>,
     ) -> Result<Json<Entry>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "entry_update", AccessKind::Write)
+            .await?
+            .with_target(&params.slug);
         access.require(Role::Editor, "change entries")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let schema = load_schema(&conn).await?;
-        let mut sections = params.sections;
-        let problems = schema.check(&params.slug, &sections);
-        if !problems.is_empty() {
-            return Err(refused(format!(
-                "The entry does not match the schema:\n{}",
-                problems.join("\n")
-            )));
-        }
-        schema::assign_ids(&mut sections);
-        let sections_val = serde_json::to_value(&sections).map_err(internal)?;
-        let sections_str = serde_json::to_string(&sections_val).map_err(internal)?;
-        let now = Utc::now().to_rfc3339();
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let schema = load_schema(&conn).await?;
+                let mut sections = params.sections;
+                let problems = schema.check(&params.slug, &sections);
+                if !problems.is_empty() {
+                    return Err(refused(format!(
+                        "The entry does not match the schema:\n{}",
+                        problems.join("\n")
+                    )));
+                }
+                schema::assign_ids(&mut sections);
+                let sections_val = serde_json::to_value(&sections).map_err(internal)?;
+                let sections_str = serde_json::to_string(&sections_val).map_err(internal)?;
+                let now = Utc::now().to_rfc3339();
 
-        conn.execute(
-            "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
-             VALUES (?1, ?2, ?3, ?4, ?5) \
-             ON CONFLICT (version, slug) DO UPDATE SET \
-               sections = excluded.sections, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
-            (
-                params.version.as_str(),
-                params.slug.as_str(),
-                sections_str.as_str(),
-                now.as_str(),
-                access.caller.sub.as_str(),
-            ),
-        )
-        .await
-        .map_err(internal)?;
+                conn.execute(
+                    "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
+                     VALUES (?1, ?2, ?3, ?4, ?5) \
+                     ON CONFLICT (version, slug) DO UPDATE SET \
+                       sections = excluded.sections, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                    (
+                        params.version.as_str(),
+                        params.slug.as_str(),
+                        sections_str.as_str(),
+                        now.as_str(),
+                        caller.sub.as_str(),
+                    ),
+                )
+                .await
+                .map_err(internal)?;
 
-        Ok(Json(Entry {
-            slug: params.slug,
-            sections: sections_val,
-            updated_at: now,
-            updated_by: access.caller.sub.clone(),
-        }))
+                Ok(Json(Entry {
+                    slug: params.slug,
+                    sections: sections_val,
+                    updated_at: now,
+                    updated_by: caller.sub.clone(),
+                }))
+            })
+            .await
     }
 
     #[tool(
@@ -344,27 +392,34 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<DeleteParams>,
     ) -> Result<Json<Entries>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "entry_delete", AccessKind::Write)
+            .await?
+            .with_target(&params.slug);
         access.require(Role::Editor, "change entries")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let deleted = conn
-            .execute(
-                "DELETE FROM entries WHERE version = ?1 AND slug = ?2",
-                (params.version.as_str(), params.slug.as_str()),
-            )
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let deleted = conn
+                    .execute(
+                        "DELETE FROM entries WHERE version = ?1 AND slug = ?2",
+                        (params.version.as_str(), params.slug.as_str()),
+                    )
+                    .await
+                    .map_err(internal)?;
+                if deleted == 0 {
+                    return Err(refused(format!(
+                        "No entry {} in {}.",
+                        params.slug,
+                        params.version.as_str()
+                    )));
+                }
+                let entries = list_entries_summary(&conn, params.version)
+                    .await
+                    .map_err(internal)?;
+                Ok(Json(Entries { entries }))
+            })
             .await
-            .map_err(internal)?;
-        if deleted == 0 {
-            return Err(refused(format!(
-                "No entry {} in {}.",
-                params.slug,
-                params.version.as_str()
-            )));
-        }
-        let entries = list_entries_summary(&conn, params.version)
-            .await
-            .map_err(internal)?;
-        Ok(Json(Entries { entries }))
     }
 
     #[tool(
@@ -375,76 +430,81 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Published>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self.access(&parts, "publish", AccessKind::Write).await?;
         access.require(Role::Editor, "publish")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let schema = load_schema(&conn).await?;
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let schema = load_schema(&conn).await?;
 
-        let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
-            let draft = fetch_version_entries(&conn, "draft")
-                .await
-                .map_err(internal)?;
-            if draft.is_empty() {
-                return Err(refused("The draft is empty; there is nothing to publish."));
-            }
-            let invalid_entries = invalid(
-                &schema,
-                draft
-                    .iter()
-                    .map(|e| (e.slug.clone(), "draft".into(), e.sections.clone()))
-                    .collect(),
-            );
-            if !invalid_entries.is_empty() {
-                let lines: Vec<_> = invalid_entries
-                    .iter()
-                    .map(|i| format!("{}: {}", i.slug, i.problems.join("; ")))
-                    .collect();
-                return Err(refused(format!(
-                    "Not published; these draft entries do not match the schema:\n{}",
-                    lines.join("\n")
-                )));
-            }
+                let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
+                    let draft = fetch_version_entries(&conn, "draft")
+                        .await
+                        .map_err(internal)?;
+                    if draft.is_empty() {
+                        return Err(refused("The draft is empty; there is nothing to publish."));
+                    }
+                    let invalid_entries = invalid(
+                        &schema,
+                        draft
+                            .iter()
+                            .map(|e| (e.slug.clone(), "draft".into(), e.sections.clone()))
+                            .collect(),
+                    );
+                    if !invalid_entries.is_empty() {
+                        let lines: Vec<_> = invalid_entries
+                            .iter()
+                            .map(|i| format!("{}: {}", i.slug, i.problems.join("; ")))
+                            .collect();
+                        return Err(refused(format!(
+                            "Not published; these draft entries do not match the schema:\n{}",
+                            lines.join("\n")
+                        )));
+                    }
 
-            let count = draft.len();
-            let snapshot = take_live(&conn, "publish", &access.caller.sub)
-                .await
-                .map_err(internal)?;
-            conn.execute(
-                "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
-                 SELECT 'live', slug, sections, updated_at, updated_by FROM entries WHERE version = 'draft'",
-                (),
-            )
+                    let count = draft.len();
+                    let snapshot = take_live(&conn, "publish", &caller.sub)
+                        .await
+                        .map_err(internal)?;
+                    conn.execute(
+                        "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
+                         SELECT 'live', slug, sections, updated_at, updated_by FROM entries WHERE version = 'draft'",
+                        (),
+                    )
+                    .await
+                    .map_err(internal)?;
+
+                    let slugs: Vec<&str> = draft.iter().map(|e| e.slug.as_str()).collect();
+                    let event_data = json!({ "entries": count, "snapshot": snapshot, "slugs": slugs });
+                    let emitted = events::emit(
+                        &conn,
+                        &self.base_url,
+                        "headcode.published",
+                        Some(&caller.sub),
+                        event_data.clone(),
+                    )
+                    .await
+                    .map_err(internal)?;
+                    members::audit(&conn, &caller.sub, "publish", event_data)
+                        .await
+                        .map_err(internal)?;
+                    Ok((count, snapshot, emitted))
+                })
+                .await?;
+
+                let site_refreshed = self
+                    .notify_site(&conn, &emitted.id, "headcode.published", &emitted.payload)
+                    .await;
+
+                Ok(Json(Published {
+                    entries,
+                    snapshot,
+                    event_id: emitted.id,
+                    site_refreshed,
+                }))
+            })
             .await
-            .map_err(internal)?;
-
-            let slugs: Vec<&str> = draft.iter().map(|e| e.slug.as_str()).collect();
-            let event_data = json!({ "entries": count, "snapshot": snapshot, "slugs": slugs });
-            let emitted = events::emit(
-                &conn,
-                &self.base_url,
-                "headcode.published",
-                Some(&access.caller.sub),
-                event_data.clone(),
-            )
-            .await
-            .map_err(internal)?;
-            members::audit(&conn, &access.caller.sub, "publish", event_data)
-                .await
-                .map_err(internal)?;
-            Ok((count, snapshot, emitted))
-        })
-        .await?;
-
-        let site_refreshed = self
-            .notify_site(&conn, &emitted.id, "headcode.published", &emitted.payload)
-            .await;
-
-        Ok(Json(Published {
-            entries,
-            snapshot,
-            event_id: emitted.id,
-            site_refreshed,
-        }))
     }
 
     #[tool(
@@ -455,27 +515,33 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Snapshots>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "snapshots_list", AccessKind::Read)
+            .await?;
         access.require(Role::Editor, "see the snapshots")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let mut rows = conn
-            .query(
-                "SELECT id, reason, created_at, created_by, entry_count FROM snapshots ORDER BY id DESC",
-                (),
-            )
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let mut rows = conn
+                    .query(
+                        "SELECT id, reason, created_at, created_by, entry_count FROM snapshots ORDER BY id DESC",
+                        (),
+                    )
+                    .await
+                    .map_err(internal)?;
+                let mut snapshots = Vec::new();
+                while let Some(row) = rows.next().await.map_err(internal)? {
+                    snapshots.push(Snapshot {
+                        id: row.get(0).map_err(internal)?,
+                        reason: row.get(1).map_err(internal)?,
+                        created_at: row.get(2).map_err(internal)?,
+                        created_by: row.get(3).map_err(internal)?,
+                        entries: row.get(4).map_err(internal)?,
+                    });
+                }
+                Ok(Json(Snapshots { snapshots }))
+            })
             .await
-            .map_err(internal)?;
-        let mut snapshots = Vec::new();
-        while let Some(row) = rows.next().await.map_err(internal)? {
-            snapshots.push(Snapshot {
-                id: row.get(0).map_err(internal)?,
-                reason: row.get(1).map_err(internal)?,
-                created_at: row.get(2).map_err(internal)?,
-                created_by: row.get(3).map_err(internal)?,
-                entries: row.get(4).map_err(internal)?,
-            });
-        }
-        Ok(Json(Snapshots { snapshots }))
     }
 
     #[tool(
@@ -487,75 +553,84 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<RollbackParams>,
     ) -> Result<Json<RolledBack>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "rollback", AccessKind::Write)
+            .await?
+            .with_target(params.snapshot.to_string());
         access.require(Role::Editor, "roll back")?;
-        let conn = self.db.connect().map_err(internal)?;
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
 
-        let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
-            let mut rows = conn
-                .query(
-                    "SELECT entries FROM snapshots WHERE id = ?1",
-                    [params.snapshot],
-                )
-                .await
-                .map_err(internal)?;
-            let Some(row) = rows.next().await.map_err(internal)? else {
-                return Err(refused(format!("No snapshot {}.", params.snapshot)));
-            };
-            let entries_json: String = row.get(0).map_err(internal)?;
-            drop(rows);
+                let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
+                    let mut rows = conn
+                        .query(
+                            "SELECT entries FROM snapshots WHERE id = ?1",
+                            [params.snapshot],
+                        )
+                        .await
+                        .map_err(internal)?;
+                    let Some(row) = rows.next().await.map_err(internal)? else {
+                        return Err(refused(format!("No snapshot {}.", params.snapshot)));
+                    };
+                    let entries_json: String = row.get(0).map_err(internal)?;
+                    drop(rows);
 
-            let restored_entries: Vec<Entry> =
-                serde_json::from_str(&entries_json).map_err(internal)?;
-            let snapshot = take_live(&conn, "rollback", &access.caller.sub)
-                .await
-                .map_err(internal)?;
+                    let restored_entries: Vec<Entry> =
+                        serde_json::from_str(&entries_json).map_err(internal)?;
+                    let snapshot = take_live(&conn, "rollback", &caller.sub)
+                        .await
+                        .map_err(internal)?;
 
-            for entry in &restored_entries {
-                let sections_str = serde_json::to_string(&entry.sections).map_err(internal)?;
-                conn.execute(
-                    "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
-                     VALUES ('live', ?1, ?2, ?3, ?4)",
-                    (
-                        entry.slug.as_str(),
-                        sections_str.as_str(),
-                        entry.updated_at.as_str(),
-                        entry.updated_by.as_str(),
-                    ),
-                )
-                .await
-                .map_err(internal)?;
-            }
+                    for entry in &restored_entries {
+                        let sections_str =
+                            serde_json::to_string(&entry.sections).map_err(internal)?;
+                        conn.execute(
+                            "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
+                             VALUES ('live', ?1, ?2, ?3, ?4)",
+                            (
+                                entry.slug.as_str(),
+                                sections_str.as_str(),
+                                entry.updated_at.as_str(),
+                                entry.updated_by.as_str(),
+                            ),
+                        )
+                        .await
+                        .map_err(internal)?;
+                    }
 
-            let count = restored_entries.len();
-            let event_data =
-                json!({ "to": params.snapshot, "snapshot": snapshot, "entries": count });
-            let emitted = events::emit(
-                &conn,
-                &self.base_url,
-                "headcode.rolled_back",
-                Some(&access.caller.sub),
-                event_data.clone(),
-            )
+                    let count = restored_entries.len();
+                    let event_data =
+                        json!({ "to": params.snapshot, "snapshot": snapshot, "entries": count });
+                    let emitted = events::emit(
+                        &conn,
+                        &self.base_url,
+                        "headcode.rolled_back",
+                        Some(&caller.sub),
+                        event_data.clone(),
+                    )
+                    .await
+                    .map_err(internal)?;
+                    members::audit(&conn, &caller.sub, "rollback", event_data)
+                        .await
+                        .map_err(internal)?;
+                    Ok((count, snapshot, emitted))
+                })
+                .await?;
+
+                let site_refreshed = self
+                    .notify_site(&conn, &emitted.id, "headcode.rolled_back", &emitted.payload)
+                    .await;
+
+                Ok(Json(RolledBack {
+                    entries,
+                    snapshot,
+                    event_id: emitted.id,
+                    site_refreshed,
+                }))
+            })
             .await
-            .map_err(internal)?;
-            members::audit(&conn, &access.caller.sub, "rollback", event_data)
-                .await
-                .map_err(internal)?;
-            Ok((count, snapshot, emitted))
-        })
-        .await?;
-
-        let site_refreshed = self
-            .notify_site(&conn, &emitted.id, "headcode.rolled_back", &emitted.payload)
-            .await;
-
-        Ok(Json(RolledBack {
-            entries,
-            snapshot,
-            event_id: emitted.id,
-            site_refreshed,
-        }))
     }
 
     #[tool(
@@ -566,18 +641,24 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Changes>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "changes_list", AccessKind::Read)
+            .await?;
         access.require(Role::Editor, "see the changes")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let draft = fetch_version_entries(&conn, "draft")
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let draft = fetch_version_entries(&conn, "draft")
+                    .await
+                    .map_err(internal)?;
+                let live = fetch_version_entries(&conn, "live")
+                    .await
+                    .map_err(internal)?;
+                Ok(Json(Changes {
+                    changes: compute_changes(draft, live),
+                }))
+            })
             .await
-            .map_err(internal)?;
-        let live = fetch_version_entries(&conn, "live")
-            .await
-            .map_err(internal)?;
-        Ok(Json(Changes {
-            changes: compute_changes(draft, live),
-        }))
     }
 
     #[tool(
@@ -588,35 +669,42 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Reset>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "draft_reset", AccessKind::Write)
+            .await?;
         access.require(Role::Editor, "reset the draft")?;
-        let conn = self.db.connect().map_err(internal)?;
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
 
-        let entries = db::transaction(&conn, internal, || async {
-            conn.execute("DELETE FROM entries WHERE version = 'draft'", ())
-                .await
-                .map_err(internal)?;
-            let copied = conn
-                .execute(
-                    "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
-                     SELECT 'draft', slug, sections, updated_at, updated_by FROM entries WHERE version = 'live'",
-                    (),
-                )
-                .await
-                .map_err(internal)? as usize;
-            members::audit(
-                &conn,
-                &access.caller.sub,
-                "draft_reset",
-                json!({ "entries": copied }),
-            )
+                let entries = db::transaction(&conn, internal, || async {
+                    conn.execute("DELETE FROM entries WHERE version = 'draft'", ())
+                        .await
+                        .map_err(internal)?;
+                    let copied = conn
+                        .execute(
+                            "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
+                             SELECT 'draft', slug, sections, updated_at, updated_by FROM entries WHERE version = 'live'",
+                            (),
+                        )
+                        .await
+                        .map_err(internal)? as usize;
+                    members::audit(
+                        &conn,
+                        &caller.sub,
+                        "draft_reset",
+                        json!({ "entries": copied }),
+                    )
+                    .await
+                    .map_err(internal)?;
+                    Ok(copied)
+                })
+                .await?;
+
+                Ok(Json(Reset { entries }))
+            })
             .await
-            .map_err(internal)?;
-            Ok(copied)
-        })
-        .await?;
-
-        Ok(Json(Reset { entries }))
     }
 
     #[tool(
@@ -627,31 +715,37 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Preview>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "preview_link", AccessKind::Read)
+            .await?;
         access.require(Role::Editor, "see the preview link")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let mut rows = conn
-            .query("SELECT preview_token FROM settings WHERE id = 1", ())
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let mut rows = conn
+                    .query("SELECT preview_token FROM settings WHERE id = 1", ())
+                    .await
+                    .map_err(internal)?;
+                let existing: Option<String> = match rows.next().await.map_err(internal)? {
+                    Some(row) => row.get(0).map_err(internal)?,
+                    None => None,
+                };
+                drop(rows);
+                let token = if let Some(t) = existing.filter(|s| !s.is_empty()) {
+                    t
+                } else {
+                    let fresh = new_preview_token();
+                    conn.execute(
+                        "UPDATE settings SET preview_token = ?1 WHERE id = 1",
+                        [fresh.as_str()],
+                    )
+                    .await
+                    .map_err(internal)?;
+                    fresh
+                };
+                Ok(Json(Preview { token }))
+            })
             .await
-            .map_err(internal)?;
-        let existing: Option<String> = match rows.next().await.map_err(internal)? {
-            Some(row) => row.get(0).map_err(internal)?,
-            None => None,
-        };
-        drop(rows);
-        let token = if let Some(t) = existing.filter(|s| !s.is_empty()) {
-            t
-        } else {
-            let fresh = new_preview_token();
-            conn.execute(
-                "UPDATE settings SET preview_token = ?1 WHERE id = 1",
-                [fresh.as_str()],
-            )
-            .await
-            .map_err(internal)?;
-            fresh
-        };
-        Ok(Json(Preview { token }))
     }
 
     #[tool(
@@ -662,25 +756,32 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Preview>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "preview_rotate", AccessKind::Write)
+            .await?;
         access.require(Role::Editor, "rotate the preview link")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let fresh = new_preview_token();
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let fresh = new_preview_token();
 
-        db::transaction(&conn, internal, || async {
-            conn.execute(
-                "UPDATE settings SET preview_token = ?1 WHERE id = 1",
-                [fresh.as_str()],
-            )
+                db::transaction(&conn, internal, || async {
+                    conn.execute(
+                        "UPDATE settings SET preview_token = ?1 WHERE id = 1",
+                        [fresh.as_str()],
+                    )
+                    .await
+                    .map_err(internal)?;
+                    members::audit(&conn, &caller.sub, "preview_rotate", json!({}))
+                        .await
+                        .map_err(internal)
+                })
+                .await?;
+
+                Ok(Json(Preview { token: fresh }))
+            })
             .await
-            .map_err(internal)?;
-            members::audit(&conn, &access.caller.sub, "preview_rotate", json!({}))
-                .await
-                .map_err(internal)
-        })
-        .await?;
-
-        Ok(Json(Preview { token: fresh }))
     }
 
     #[tool(
@@ -691,33 +792,37 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<MediaList>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self.access(&parts, "media_list", AccessKind::Read).await?;
         access.require(Role::Editor, "see the media")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let mut rows = conn
-            .query(
-                "SELECT id, src, pathname, content_type, size, width, height, blur_data_url, alt, created_at \
-                 FROM media ORDER BY created_at DESC",
-                (),
-            )
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let mut rows = conn
+                    .query(
+                        "SELECT id, src, pathname, content_type, size, width, height, blur_data_url, alt, created_at \
+                         FROM media ORDER BY created_at DESC",
+                        (),
+                    )
+                    .await
+                    .map_err(internal)?;
+                let mut media = Vec::new();
+                while let Some(row) = rows.next().await.map_err(internal)? {
+                    media.push(Media {
+                        id: row.get(0).map_err(internal)?,
+                        src: row.get(1).map_err(internal)?,
+                        pathname: row.get(2).map_err(internal)?,
+                        content_type: row.get(3).map_err(internal)?,
+                        size: row.get(4).map_err(internal)?,
+                        width: row.get(5).map_err(internal)?,
+                        height: row.get(6).map_err(internal)?,
+                        blur_data_url: row.get(7).map_err(internal)?,
+                        alt: row.get(8).map_err(internal)?,
+                        created_at: row.get(9).map_err(internal)?,
+                    });
+                }
+                Ok(Json(MediaList { media }))
+            })
             .await
-            .map_err(internal)?;
-        let mut media = Vec::new();
-        while let Some(row) = rows.next().await.map_err(internal)? {
-            media.push(Media {
-                id: row.get(0).map_err(internal)?,
-                src: row.get(1).map_err(internal)?,
-                pathname: row.get(2).map_err(internal)?,
-                content_type: row.get(3).map_err(internal)?,
-                size: row.get(4).map_err(internal)?,
-                width: row.get(5).map_err(internal)?,
-                height: row.get(6).map_err(internal)?,
-                blur_data_url: row.get(7).map_err(internal)?,
-                alt: row.get(8).map_err(internal)?,
-                created_at: row.get(9).map_err(internal)?,
-            });
-        }
-        Ok(Json(MediaList { media }))
     }
 
     #[tool(
@@ -729,46 +834,54 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<MediaAddParams>,
     ) -> Result<Json<Media>, ErrorData> {
-        let access = self.access(&parts).await?;
-        access.require(Role::Editor, "upload media")?;
-        let conn = self.db.connect().map_err(internal)?;
         let id = Uuid::new_v4().to_string();
-        let now = Utc::now().to_rfc3339();
-        let width = params.width.map(i64::from);
-        let height = params.height.map(i64::from);
+        let access = self
+            .access(&parts, "media_add", AccessKind::Write)
+            .await?
+            .with_target(&id);
+        access.require(Role::Editor, "upload media")?;
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let now = Utc::now().to_rfc3339();
+                let width = params.width.map(i64::from);
+                let height = params.height.map(i64::from);
 
-        conn.execute(
-            "INSERT INTO media (id, src, pathname, content_type, size, width, height, blur_data_url, alt, created_at, created_by) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            (
-                id.as_str(),
-                params.src.as_str(),
-                params.pathname.as_str(),
-                params.content_type.as_str(),
-                params.size,
-                width,
-                height,
-                params.blur_data_url.as_deref(),
-                params.alt.as_str(),
-                now.as_str(),
-                access.caller.sub.as_str(),
-            ),
-        )
-        .await
-        .map_err(internal)?;
+                conn.execute(
+                    "INSERT INTO media (id, src, pathname, content_type, size, width, height, blur_data_url, alt, created_at, created_by) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                    (
+                        id.as_str(),
+                        params.src.as_str(),
+                        params.pathname.as_str(),
+                        params.content_type.as_str(),
+                        params.size,
+                        width,
+                        height,
+                        params.blur_data_url.as_deref(),
+                        params.alt.as_str(),
+                        now.as_str(),
+                        caller.sub.as_str(),
+                    ),
+                )
+                .await
+                .map_err(internal)?;
 
-        Ok(Json(Media {
-            id,
-            src: params.src,
-            pathname: params.pathname,
-            content_type: params.content_type,
-            size: params.size,
-            width,
-            height,
-            blur_data_url: params.blur_data_url,
-            alt: params.alt,
-            created_at: now,
-        }))
+                Ok(Json(Media {
+                    id,
+                    src: params.src,
+                    pathname: params.pathname,
+                    content_type: params.content_type,
+                    size: params.size,
+                    width,
+                    height,
+                    blur_data_url: params.blur_data_url,
+                    alt: params.alt,
+                    created_at: now,
+                }))
+            })
+            .await
     }
 
     #[tool(
@@ -780,31 +893,38 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<MediaDeleteParams>,
     ) -> Result<Json<MediaDeleted>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "media_delete", AccessKind::Write)
+            .await?
+            .with_target(&params.id);
         access.require(Role::Editor, "delete media")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let mut rows = conn
-            .query(
-                "SELECT pathname FROM media WHERE id = ?1",
-                [params.id.as_str()],
-            )
-            .await
-            .map_err(internal)?;
-        let Some(row) = rows.next().await.map_err(internal)? else {
-            return Err(refused(format!("No media {}.", params.id)));
-        };
-        let pathname: String = row.get(0).map_err(internal)?;
-        drop(rows);
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let mut rows = conn
+                    .query(
+                        "SELECT pathname FROM media WHERE id = ?1",
+                        [params.id.as_str()],
+                    )
+                    .await
+                    .map_err(internal)?;
+                let Some(row) = rows.next().await.map_err(internal)? else {
+                    return Err(refused(format!("No media {}.", params.id)));
+                };
+                let pathname: String = row.get(0).map_err(internal)?;
+                drop(rows);
 
-        conn.execute("DELETE FROM media WHERE id = ?1", [params.id.as_str()])
+                conn.execute("DELETE FROM media WHERE id = ?1", [params.id.as_str()])
+                    .await
+                    .map_err(internal)?;
+                if !pathname.contains("://") && !pathname.starts_with('/') {
+                    let storage = self.storage.clone();
+                    let key = pathname.clone();
+                    let _ = tokio::task::spawn_blocking(move || storage.delete(&key)).await;
+                }
+                Ok(Json(MediaDeleted { pathname }))
+            })
             .await
-            .map_err(internal)?;
-        if !pathname.contains("://") && !pathname.starts_with('/') {
-            let storage = self.storage.clone();
-            let key = pathname.clone();
-            let _ = tokio::task::spawn_blocking(move || storage.delete(&key)).await;
-        }
-        Ok(Json(MediaDeleted { pathname }))
     }
 
     #[tool(
@@ -815,10 +935,16 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Members>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "members_list", AccessKind::Read)
+            .await?;
         access.require(Role::Editor, "see the members")?;
-        let conn = self.db.connect().map_err(internal)?;
-        Ok(Json(load_team(&conn).await?))
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                Ok(Json(load_team(&conn).await?))
+            })
+            .await
     }
 
     #[tool(
@@ -830,22 +956,29 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<InviteCreateParams>,
     ) -> Result<Json<InviteCreated>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "invite_create", AccessKind::Admin)
+            .await?;
         access.require(Role::Admin, "manage members")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let (invite, token) = db::transaction(&conn, internal, || async {
-            members::create_invite(
-                &conn,
-                params.role,
-                &params.label,
-                params.ttl_hours,
-                &access.caller.sub,
-            )
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let (invite, token) = db::transaction(&conn, internal, || async {
+                    members::create_invite(
+                        &conn,
+                        params.role,
+                        &params.label,
+                        params.ttl_hours,
+                        &caller.sub,
+                    )
+                    .await
+                    .map_err(internal)
+                })
+                .await?;
+                Ok(Json(InviteCreated { invite, token }))
+            })
             .await
-            .map_err(internal)
-        })
-        .await?;
-        Ok(Json(InviteCreated { invite, token }))
     }
 
     #[tool(
@@ -858,18 +991,28 @@ impl Cms {
         Parameters(params): Parameters<InviteRedeemParams>,
     ) -> Result<Json<InviteRedeemed>, ErrorData> {
         let caller = auth::caller(&parts)?;
-        let conn = self.db.connect().map_err(internal)?;
-        let redeemed = db::transaction(&conn, internal, || async {
-            members::redeem_invite(&conn, caller, &params.token)
-                .await
-                .map_err(internal)?
-                .ok_or_else(|| refused("Invalid, expired, or already used invite token."))
+        let call = ToolCall::new(
+            SERVICE_NAME,
+            "invite_redeem",
+            AccessKind::Admin,
+            caller,
+            &parts,
+        );
+        call.run(async {
+            let conn = self.db.connect().map_err(internal)?;
+            let redeemed = db::transaction(&conn, internal, || async {
+                members::redeem_invite(&conn, caller, &params.token)
+                    .await
+                    .map_err(internal)?
+                    .ok_or_else(|| refused("Invalid, expired, or already used invite token."))
+            })
+            .await?;
+            if redeemed.role == Role::Admin {
+                let _ = std::fs::remove_file(self.data_dir.join("bootstrap-invite.txt"));
+            }
+            Ok(Json(InviteRedeemed { member: redeemed }))
         })
-        .await?;
-        if redeemed.role == Role::Admin {
-            let _ = std::fs::remove_file(self.data_dir.join("bootstrap-invite.txt"));
-        }
-        Ok(Json(InviteRedeemed { member: redeemed }))
+        .await
     }
 
     #[tool(
@@ -881,16 +1024,24 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<InviteRevokeParams>,
     ) -> Result<Json<Members>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "invite_revoke", AccessKind::Admin)
+            .await?
+            .with_target(&params.id);
         access.require(Role::Admin, "manage members")?;
-        let conn = self.db.connect().map_err(internal)?;
-        let removed = members::revoke_invite(&conn, &params.id, &access.caller.sub)
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                let removed = members::revoke_invite(&conn, &params.id, &caller.sub)
+                    .await
+                    .map_err(internal)?;
+                if !removed {
+                    return Err(refused(format!("No open invite {}.", params.id)));
+                }
+                Ok(Json(load_team(&conn).await?))
+            })
             .await
-            .map_err(internal)?;
-        if !removed {
-            return Err(refused(format!("No open invite {}.", params.id)));
-        }
-        Ok(Json(load_team(&conn).await?))
     }
 
     #[tool(
@@ -902,26 +1053,34 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<MemberRoleParams>,
     ) -> Result<Json<Members>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "member_role", AccessKind::Admin)
+            .await?
+            .with_target(&params.sub);
         access.require(Role::Admin, "manage members")?;
-        let conn = self.db.connect().map_err(internal)?;
-        db::transaction(&conn, internal, || async {
-            recheck_admin(&conn, access.caller).await?;
-            check_member_update(
-                members::set_role(
-                    &conn,
-                    &params.iss,
-                    &params.sub,
-                    params.role,
-                    &access.caller.sub,
-                )
-                .await
-                .map_err(internal)?,
-                &params.sub,
-            )
-        })
-        .await?;
-        Ok(Json(load_team(&conn).await?))
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                db::transaction(&conn, internal, || async {
+                    recheck_admin(&conn, caller).await?;
+                    check_member_update(
+                        members::set_role(
+                            &conn,
+                            &params.iss,
+                            &params.sub,
+                            params.role,
+                            &caller.sub,
+                        )
+                        .await
+                        .map_err(internal)?,
+                        &params.sub,
+                    )
+                })
+                .await?;
+                Ok(Json(load_team(&conn).await?))
+            })
+            .await
     }
 
     #[tool(
@@ -933,20 +1092,28 @@ impl Cms {
         Extension(parts): Extension<Parts>,
         Parameters(params): Parameters<MemberRevokeParams>,
     ) -> Result<Json<Members>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "member_revoke", AccessKind::Admin)
+            .await?
+            .with_target(&params.sub);
         access.require(Role::Admin, "manage members")?;
-        let conn = self.db.connect().map_err(internal)?;
-        db::transaction(&conn, internal, || async {
-            recheck_admin(&conn, access.caller).await?;
-            check_member_update(
-                members::revoke_member(&conn, &params.iss, &params.sub, &access.caller.sub)
-                    .await
-                    .map_err(internal)?,
-                &params.sub,
-            )
-        })
-        .await?;
-        Ok(Json(load_team(&conn).await?))
+        let caller = access.caller;
+        access
+            .run(async {
+                let conn = self.db.connect().map_err(internal)?;
+                db::transaction(&conn, internal, || async {
+                    recheck_admin(&conn, caller).await?;
+                    check_member_update(
+                        members::revoke_member(&conn, &params.iss, &params.sub, &caller.sub)
+                            .await
+                            .map_err(internal)?,
+                        &params.sub,
+                    )
+                })
+                .await?;
+                Ok(Json(load_team(&conn).await?))
+            })
+            .await
     }
 
     #[tool(
@@ -957,24 +1124,39 @@ impl Cms {
         &self,
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<BackupResult>, ErrorData> {
-        let access = self.access(&parts).await?;
+        let access = self
+            .access(&parts, "backup_snapshot", AccessKind::Admin)
+            .await?;
         access.require(Role::Admin, "create backups")?;
-        let ts = Utc::now().format("%Y%m%dT%H%M%SZ");
-        let dest = self.data_dir.join("backups").join(format!("snap-{ts}.db"));
-        let size_bytes = self.db.backup_to(&dest).await.map_err(internal)?;
-        Ok(Json(BackupResult {
-            path: dest.display().to_string(),
-            size_bytes,
-        }))
+        access
+            .run(async {
+                let ts = Utc::now().format("%Y%m%dT%H%M%SZ");
+                let dest = self.data_dir.join("backups").join(format!("snap-{ts}.db"));
+                let size_bytes = self.db.backup_to(&dest).await.map_err(internal)?;
+                Ok(Json(BackupResult {
+                    path: dest.display().to_string(),
+                    size_bytes,
+                }))
+            })
+            .await
     }
 }
 
 impl Cms {
-    async fn access<'a>(&self, parts: &'a Parts) -> Result<Access<'a>, ErrorData> {
+    async fn access<'a>(
+        &self,
+        parts: &'a Parts,
+        tool_name: &'static str,
+        access_kind: AccessKind,
+    ) -> Result<Access<'a>, ErrorData> {
         let caller = auth::caller(parts)?;
         let conn = self.db.connect().map_err(internal)?;
         let role = members::role(&conn, caller).await.map_err(internal)?;
-        Ok(Access { caller, role })
+        let mut call = ToolCall::new(SERVICE_NAME, tool_name, access_kind, caller, parts);
+        if let Some(r) = role {
+            call = call.with_actor_role(r.as_str());
+        }
+        Ok(Access { caller, role, call })
     }
 
     async fn notify_site(
@@ -1031,7 +1213,12 @@ async fn read_revalidate_target(conn: &Connection) -> Result<Option<(String, Str
 
 async fn recheck_admin(conn: &Connection, caller: &Caller) -> Result<(), ErrorData> {
     let role = members::role(conn, caller).await.map_err(internal)?;
-    Access { caller, role }.require(Role::Admin, "manage members")
+    if role >= Some(Role::Admin) {
+        return Ok(());
+    }
+    Err(refused(
+        "Only admins can manage members. An admin can create a one-time invite with invite_create.",
+    ))
 }
 
 fn check_member_update(status: MemberUpdate, sub: &str) -> Result<(), ErrorData> {

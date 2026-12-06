@@ -28,11 +28,17 @@ pub enum SessionMode {
 }
 
 pub fn init_tracing(default_filter: &str) {
-    let filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_filter));
+    let raw = std::env::var("RUST_LOG").unwrap_or_else(|_| default_filter.to_string());
+    let spec = if raw.contains("mstack::audit") {
+        raw
+    } else {
+        format!("{raw},mstack::audit=info")
+    };
+    let filter = EnvFilter::try_new(spec).unwrap_or_else(|_| EnvFilter::new(default_filter));
     tracing_subscriber::fmt()
         .with_env_filter(filter)
         .json()
+        .flatten_event(true)
         .init();
 }
 

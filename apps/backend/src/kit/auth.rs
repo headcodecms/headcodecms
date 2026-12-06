@@ -42,11 +42,17 @@ struct IssuerState {
 }
 
 /// Verified caller identity (`iss` + `sub` only, never email/PII).
-#[derive(Clone, Debug)]
+/// Optional `role` comes from a signed claim issued by a trusted `mstack-hub`-backed auth server.
+/// Optional `client_id` identifies the OAuth 2.1 client (`client_id` or `azp` claim), e.g. web app vs. Claude Desktop.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {
     #[allow(dead_code)]
     pub iss: String,
     pub sub: String,
+    #[allow(dead_code)]
+    pub role: Option<String>,
+    #[allow(dead_code)]
+    pub client_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -57,8 +63,28 @@ struct UnverifiedIss {
 #[derive(Deserialize)]
 struct Claims {
     sub: String,
-    #[allow(dead_code)]
     azp: Option<String>,
+    client_id: Option<String>,
+    role: Option<String>,
+}
+
+fn parse_issuer_entry(entry: &str) -> (String, String) {
+    let (issuer_raw, jwks_override) = match entry.split_once('|') {
+        Some((iss, jwks)) => (iss.trim(), Some(jwks.trim())),
+        None => (entry.trim(), None),
+    };
+    let issuer = issuer_raw.trim_end_matches('/').to_string();
+    let jwks_url = jwks_override
+        .filter(|u| !u.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("{issuer}/jwks"));
+    (issuer, jwks_url)
+}
+
+fn resolve_client_id(client_id: Option<String>, azp: Option<String>) -> Option<String> {
+    client_id
+        .filter(|c| !c.is_empty())
+        .or_else(|| azp.filter(|c| !c.is_empty()))
 }
 
 impl Auth {
@@ -70,11 +96,10 @@ impl Auth {
     ) -> Self {
         let issuers = issuers
             .into_iter()
-            .map(|issuer| {
-                let trimmed = issuer.trim_end_matches('/').to_string();
-                let jwks_url = format!("{trimmed}/jwks");
+            .map(|entry| {
+                let (issuer, jwks_url) = parse_issuer_entry(&entry);
                 IssuerState {
-                    issuer: trimmed,
+                    issuer,
                     jwks_url,
                     keys: RwLock::new((JwkSet { keys: vec![] }, None)),
                 }
@@ -130,12 +155,14 @@ impl Auth {
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
 
         let claims = decode::<Claims>(token, &key, &validation)?.claims;
-        if claims.azp.is_none() {
-            bail!("missing azp claim");
-        }
+        let Some(client_id) = resolve_client_id(claims.client_id, claims.azp) else {
+            bail!("missing client_id/azp claim");
+        };
         Ok(Caller {
             iss: state.issuer.clone(),
             sub: claims.sub,
+            role: claims.role.filter(|r| !r.is_empty()),
+            client_id: Some(client_id),
         })
     }
 
@@ -194,7 +221,15 @@ pub async fn require(State(auth): State<Auth>, mut request: Request, next: Next)
             next.run(request).await
         }
         Err(error) => {
-            tracing::info!(%error, "rejected access token");
+            tracing::info!(
+                target: "mstack::audit",
+                event_type = "mcp.auth.denied",
+                service = %auth.0.service_name,
+                decision = "deny",
+                status = "refused",
+                reason = %error,
+                "mcp audit"
+            );
             challenge(&auth, Some("invalid_token"))
         }
     }
@@ -226,4 +261,45 @@ pub async fn metadata(State(auth): State<Auth>) -> Response {
         "resource_name": auth.0.service_name,
     }))
     .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_plain_and_custom_jwks_issuer_entries() {
+        assert_eq!(
+            parse_issuer_entry("https://auth.example.com/api/auth/"),
+            (
+                "https://auth.example.com/api/auth".to_string(),
+                "https://auth.example.com/api/auth/jwks".to_string(),
+            )
+        );
+        assert_eq!(
+            parse_issuer_entry(" http://localhost:3081/api/auth | http://auth:3081/api/auth/jwks "),
+            (
+                "http://localhost:3081/api/auth".to_string(),
+                "http://auth:3081/api/auth/jwks".to_string(),
+            )
+        );
+    }
+
+    #[test]
+    fn resolves_client_id_from_client_id_or_azp() {
+        assert_eq!(
+            resolve_client_id(Some("rfc9068-client".into()), Some("oidc-azp".into())),
+            Some("rfc9068-client".into())
+        );
+        assert_eq!(
+            resolve_client_id(None, Some("claude-desktop".into())),
+            Some("claude-desktop".into())
+        );
+        assert_eq!(
+            resolve_client_id(Some(String::new()), Some("claude-code".into())),
+            Some("claude-code".into())
+        );
+        assert_eq!(resolve_client_id(None, Some(String::new())), None);
+        assert_eq!(resolve_client_id(None, None), None);
+    }
 }
