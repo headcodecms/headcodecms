@@ -206,6 +206,20 @@ fn classify_error(err: &ErrorData) -> OutcomeStatus {
     }
 }
 
+/// Convenience entry point for MCP tools: extracts the verified `Caller` and starts an
+/// audited `ToolCall` in one step so the shortest path is always audited.
+#[allow(dead_code)]
+pub fn begin<'a>(
+    service: &'static str,
+    tool_name: &'static str,
+    access_kind: AccessKind,
+    parts: &'a Parts,
+) -> Result<(&'a Caller, ToolCall), ErrorData> {
+    let caller = crate::kit::auth::caller(parts)?;
+    let call = ToolCall::new(service, tool_name, access_kind, caller, parts);
+    Ok((caller, call))
+}
+
 /// Scoped MCP tool audit & authorization context.
 pub struct ToolCall {
     service: &'static str,
@@ -468,5 +482,19 @@ mod tests {
         assert_eq!(classify_error(&refused_err), OutcomeStatus::Refused);
         let internal_err = ErrorData::internal_error("boom", None);
         assert_eq!(classify_error(&internal_err), OutcomeStatus::Error);
+    }
+
+    #[test]
+    fn begin_requires_verified_caller_and_starts_tool_call() {
+        let missing = test_parts(None);
+        assert!(begin("svc", "notes_list", AccessKind::Read, &missing).is_err());
+
+        let mut parts = test_parts(Some(
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        ));
+        parts.extensions.insert(test_caller(Some("editor")));
+        let (caller, call) = begin("svc", "notes_list", AccessKind::Read, &parts).unwrap();
+        assert_eq!(caller.sub, "user_01hxyz");
+        assert!(call.require_role(&["editor"]).is_ok());
     }
 }
