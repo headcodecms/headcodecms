@@ -10,9 +10,9 @@ Turn a vibe-coded website into a real CMS: agents edit content through MCP, peop
 
 | Component | What it is |
 | --- | --- |
-| [`apps/backend`](apps/backend) | Single-tenant Rust MCP server on `mstack` (`axum`, `rmcp 3.11` with `skills-fs`, embedded `turso 0.9`, multi-issuer JWKS `sub`-only auth, zero-PII one-time invites, local-volume `/media`, signed Pub/Sub outbox) |
-| [`apps/base`](apps/base) | Plain Next.js site + `/admin` UI (Content, Images, Publish, Team & Invites), deployed on Vercel with Image Optimization pointing to `/media/**` |
-| Auth (`mstack/services/auth`) | Shared Better Auth OAuth 2.1 + Agent Auth service — deployed once per cluster (or automatically via `compose.yaml --profile with-auth` for single-CMS setups) |
+| [`apps/backend`](apps/backend) | Single-tenant Rust MCP server on `mstack` (`axum`, `rmcp 3.11` with `skills-fs`, embedded `turso 0.9`, multi-issuer JWKS `sub`-only auth, zero-PII `mstack::audit` tool logs, strict Clippy guardrails, zero-PII one-time invites, local-volume `/media`, signed Pub/Sub outbox) |
+| [`apps/base`](apps/base) | Plain Next.js public SEO site + `/admin` UI (Content, Images, Publish, Team & Invites), deployable on Vercel or self-hosted with Image Optimization pointing to `/media/**` |
+| Auth (`mstack/services/auth`) | Shared Better Auth OAuth 2.1 + Agent Auth service (with embedded Vite + `shadcn/ui` UI) — deployed once per cluster (or automatically via `compose.yaml --profile with-auth` for single-CMS setups) |
 
 ## Run it locally
 
