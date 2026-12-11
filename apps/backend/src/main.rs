@@ -155,6 +155,10 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
         events::spawn_worker(db.clone(), http.clone(), url, secret);
     }
 
+    if let Some(backup_cfg) = db::BackupConfig::from_env(data_dir.join("backups"), "headcode") {
+        db.spawn_backup_worker(backup_cfg);
+    }
+
     let mode = match env("MSTACK_SESSION_MODE", "stateless").as_str() {
         "stateful" => SessionMode::Stateful,
         _ => SessionMode::Stateless,
