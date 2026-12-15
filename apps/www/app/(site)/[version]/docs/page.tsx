@@ -52,8 +52,8 @@ export default function Page() {
         <li>
           <strong>Backend (<code>apps/backend</code>)</strong>: one Rust binary on <code>mstack</code> using{" "}
           <code>axum</code>, <code>rmcp 3.11</code> (the official Rust SDK for MCP, the protocol from Anthropic), and
-          native embedded <code>turso 0.9</code>. Boots in ~14 ms in ~8 MB RAM, stores media on a local volume, and
-          validates every write against your JSON Schema.
+          native embedded <code>turso 0.9</code>. It serves the editor at <code>/admin</code> and MCP at <code>/mcp</code>,
+          stores media on a local volume and validates content against your JSON Schema.
         </li>
         <li>
           <strong>Site (<code>apps/base</code>)</strong>: plain Next.js + shadcn/ui. Sections are Zod schemas in{" "}

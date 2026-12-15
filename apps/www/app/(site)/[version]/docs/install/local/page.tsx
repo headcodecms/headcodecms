@@ -7,24 +7,26 @@ import { readmeUrl } from "@/lib/docs"
 export const metadata: Metadata = {
   title: "Install locally · Headcode CMS",
   description:
-    "Run Headcode CMS locally with one command: Rust MCP backend with embedded Turso and plain Next.js site.",
+    "Run the Headcode editor and MCP server locally with embedded Turso and a Next.js site.",
 }
 
 const run = `git clone https://github.com/headcodecms/headcodecms.git
 cd headcodecms
-pnpm install
-pnpm dev`
+pnpm install`
 
 const bootstrap = `pnpm --dir apps/base schema
 cd apps/backend
 cargo run -- schema ../base/headcode.schema.json
 cargo run -- seed ../base/headcode.seed.json
-cargo run -- invite create admin "Owner"`
+cargo run -- invite create admin "Owner"
+cd ../..`
 
 const revalidate = `echo "HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)" >> apps/base/.env.local
 cd apps/backend
 HEADCODE_REVALIDATE_SECRET="$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)" \\
-  cargo run -- site http://localhost:3082/api/revalidate`
+  cargo run -- site http://localhost:3082/api/revalidate
+cd ../..
+pnpm dev`
 
 const prompt = `Run Headcode CMS locally from github.com/headcodecms/headcodecms.
 Export the schema and seed entries, load them into embedded Turso, create an initial admin invite,
@@ -39,48 +41,48 @@ export default function Page() {
           Run it <em>locally</em>
         </>
       }
-      lead="Everything on your laptop with one command. No Docker, no external Postgres. Embedded Turso compiles right into the Rust binary."
+      lead="The CMS serves the editor and MCP from one Rust process. Next.js renders your website and draft previews."
     >
       <h2>1. Install the tools</h2>
       <ul>
         <li>
-          <strong>Node.js</strong> and <strong>pnpm</strong> for the Next.js site
+          <strong>Node.js</strong> and <strong>pnpm</strong> for the Next.js site and Vite editor
         </li>
         <li>
           <strong>Rust</strong> with <a href="https://rustup.rs">rustup</a> for the <code>mstack</code> backend
         </li>
       </ul>
 
-      <h2>2. Start backend and site</h2>
+      <h2>2. Install Headcode and start auth</h2>
       <Code filename="Terminal" language="bash" code={run} />
-      <p>Two local processes start together:</p>
-      <ul>
-        <li>
-          <code>localhost:3080</code>: the single-tenant Rust MCP backend (<code>/mcp</code>, <code>/live</code>,{" "}
-          <code>/media</code>, <code>/health</code>) with an embedded Turso <code>.db</code> file
-        </li>
-        <li>
-          <code>localhost:3082</code>: the Next.js website and its <code>/admin</code> UI
-        </li>
-      </ul>
-
-      <h2>3. Push schema, seed content, and mint your admin invite</h2>
       <p>
-        Generate <code>headcode.schema.json</code> and <code>headcode.seed.json</code> from your Zod definitions, load
-        them into Turso, and create your first zero-PII admin invite:
+        Run <code>mstack/services/auth</code> separately at <code>http://localhost:3081</code>.
+        Include <code>http://localhost:3080/mcp</code> in <code>MCP_RESOURCES</code>.
+      </p>
+
+      <h2>3. Initialize a new site</h2>
+      <p>
+        Before starting the CMS, generate the schema, load the starter content and create an admin invite.
+        Keep the printed link for the next step.
       </p>
       <Code filename="Terminal" language="bash" code={bootstrap} />
-      <p>
-        Open the printed <code>http://localhost:3082/admin?invite=&lt;token&gt;</code> URL in your browser to sign in
-        through Better Auth and claim the admin role.
-      </p>
+      <Note title="Upgrading an existing site">
+        Keep your data directory and skip the seed and invite commands. Regenerate the schema with{" "}
+        <code>pnpm --dir apps/base schema</code> and send it to the running CMS with <code>schema_push</code>.
+      </Note>
 
-      <h2>4. Enable signed cache revalidation</h2>
+      <h2>4. Configure cache revalidation and start the site</h2>
       <p>
         When you publish in Headcode, the backend sends an HMAC-signed webhook (<code>x-mstack-signature</code> /{" "}
         <code>x-mstack-timestamp</code>) to refresh cached Next.js pages immediately:
       </p>
       <Code filename="Terminal" language="bash" code={revalidate} />
+
+      <p>
+        Open <code>http://localhost:3080/admin?invite=&lt;token&gt;</code> using your invite link.
+        The CMS serves the editor at <code>localhost:3080/admin</code> and the MCP endpoint at{" "}
+        <code>localhost:3080/mcp</code>. Open <code>localhost:3082</code> for the public site.
+      </p>
 
       <h2>Or let your agent do it</h2>
       <Code filename="Prompt" language="text" code={prompt} />

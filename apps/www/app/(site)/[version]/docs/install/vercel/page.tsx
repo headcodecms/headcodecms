@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 const prompt = `Use skills/headcode-init/SKILL.md from github.com/headcodecms/headcodecms.
 Deploy the Rust backend to my Uncloud cluster at cms.mywebsite.com (reuse existing auth service if present,
 otherwise deploy auth at auth.mywebsite.com), deploy apps/base to Vercel at mywebsite.com,
-wire HEADCODE_REVALIDATE_SECRET, push schema + seed, and run smoke.mjs.`
+configure SITE_URL and signed revalidation, push the schema, and run smoke.mjs.
+Only seed a new, empty site.`
 
 export default function Page() {
   return (
@@ -74,9 +75,9 @@ export default function Page() {
           and Vercel
         </li>
         <li>
-          Reads the one-time bootstrap invite from <code>/data/bootstrap-invite.txt</code> (never logged to stdout)
+          On a new installation, reads the one-time bootstrap invite from <code>/data/bootstrap-invite.txt</code> (never logged to stdout)
         </li>
-        <li>Pushes your Zod-generated JSON Schema and seed entries into Turso</li>
+        <li>Sets <code>SITE_URL</code> on the CMS and pushes the generated schema. Only new sites need seed content.</li>
         <li>
           Deploys <code>apps/base</code> to Vercel and runs <code>node apps/backend/scripts/smoke.mjs</code> against{" "}
           <code>/mcp</code>
@@ -92,7 +93,10 @@ export default function Page() {
       <h2>Done</h2>
       <ul>
         <li>
-          <code>mywebsite.com</code>: your cached live website, <code>/admin</code> for editors
+          <code>mywebsite.com</code> serves the live site and draft previews.
+        </li>
+        <li>
+          <code>cms.mywebsite.com/admin</code> opens the editor. Existing links under <code>mywebsite.com/admin</code> redirect here.
         </li>
         <li>
           <code>cms.mywebsite.com/mcp</code>: Streamable HTTP MCP endpoint for{" "}

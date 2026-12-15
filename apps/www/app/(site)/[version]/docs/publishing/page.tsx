@@ -4,7 +4,7 @@ import { DocsPage, Note } from "@/components/docs/docs-page"
 export const metadata: Metadata = {
   title: "Draft and publish · Headcode CMS",
   description:
-    "How changes move from draft to live on one domain, with rotatable preview links, snapshots, rollback, and signed Next.js revalidation.",
+    "How changes move from draft to live, with rotatable preview links, snapshots, rollback, and signed Next.js revalidation.",
 }
 
 export default function Page() {
@@ -16,15 +16,15 @@ export default function Page() {
           Draft <em>and</em> publish
         </>
       }
-      lead="People and agents edit one draft on one domain. Check it with a rotatable preview link, then publish atomically without redeploying your site."
+      lead="People and agents edit the same draft. Check it with a rotatable preview link, then publish atomically without redeploying your site."
     >
-      <h2>One domain, no guessing</h2>
+      <h2>Where to edit, preview and publish</h2>
       <ul>
         <li>
           <code>mywebsite.com</code> is always the cached live site.
         </li>
         <li>
-          <code>mywebsite.com/admin</code> always edits the draft.
+          <code>cms.mywebsite.com/admin</code> opens the draft editor. <code>mywebsite.com/admin</code> redirects there.
         </li>
         <li>
           <code>mywebsite.com/preview/&lt;token&gt;/…</code> renders the draft on your real Next.js site (
