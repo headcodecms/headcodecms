@@ -1,8 +1,16 @@
+FROM node:26-bookworm-slim AS admin
+WORKDIR /app/web
+RUN npm install --global pnpm@11.10.0
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
 FROM rust:1-bookworm AS build
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
-RUN cargo build --release --bin headcode
+RUN cargo build --locked --release --bin headcode
 
 FROM debian:bookworm-slim
 LABEL org.opencontainers.image.source="https://github.com/headcodecms/headcodecms"
@@ -15,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=build /app/target/release/headcode /usr/local/bin/headcode
 COPY --chown=headcode:headcode skills ./skills
+COPY --from=admin /app/web/dist ./web/dist
 USER headcode
 ENV HOST=0.0.0.0 PORT=3080 MSTACK_DATA_DIR=/data MSTACK_SKILLS_DIR=/app/skills
 EXPOSE 3080

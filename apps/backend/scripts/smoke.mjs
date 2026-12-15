@@ -7,6 +7,7 @@
 // -> zero-PII invite_create -> guest invite_redeem -> member_role -> member_revoke -> last-admin guard.
 //
 //   node apps/backend/scripts/smoke.mjs [mcp-url]
+//   Remote targets are read-only. Only use a disposable database on localhost.
 //
 // Env:
 //   SMOKE_EMAIL / SMOKE_PASSWORD     Admin account (or bootstrap with SMOKE_ADMIN_INVITE)
@@ -45,6 +46,16 @@ const check = (ok, message) => {
 const b64url = (buffer) => buffer.toString("base64url");
 const decode = (part) => JSON.parse(Buffer.from(part, "base64url").toString());
 
+// Opening an editor deep link must load the packaged SPA before sign-in.
+const baseUrl = mcpUrl.replace(/\/mcp$/, "");
+const shell = await fetch(`${baseUrl}/admin/entries/smoke`).then((r) => r.text());
+const script = shell.match(/src="(\/admin\/assets\/[^"]+\.js)"/)?.[1];
+check(
+  script && (await fetch(`${baseUrl}${script}`, { method: "HEAD" })).headers.get("content-type")?.includes("javascript"),
+  "admin deep link and Vite bundle",
+);
+check((await fetch(`${baseUrl}/auth/token`)).status === 401, "anonymous admin has no session");
+
 // 1. Unauthenticated 401 with RFC 9728 resource metadata.
 const challenge = await step("challenge", () =>
   fetch(mcpUrl, { method: "POST", body: "{}" }),
@@ -70,6 +81,17 @@ const server = await step("auth server metadata", () =>
   ).then((r) => r.json()),
 );
 check(server.issuer === issuer.href, `issuer ${server.issuer}`);
+
+// Never register accounts, publish drafts or change membership on a hosted site.
+if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(mcpUrl).hostname)) {
+  const config = await fetch(`${baseUrl}/auth/config`).then((r) => r.json());
+  check(config.mcp_url === mcpUrl && config.issuer === issuer.href, "editor OAuth configuration");
+  const live = await fetch(`${baseUrl}/live`).then((r) => r.json());
+  check(Array.isArray(live.entries), "live entries accessible");
+  const draft = await fetch(`${baseUrl}/draft`);
+  check(draft.status === 401 && draft.headers.get("cache-control")?.includes("no-store"), "draft protected");
+  process.exit(0);
+}
 
 // 2. Dynamic Client Registration (DCR).
 const client = await step("register", () =>
@@ -266,6 +288,7 @@ check(backup.size_bytes > 0 && backup.path, `online VACUUM INTO backup (${backup
 const saved = await call(admin.token, "schema_get");
 const smokeSection = {
   type: "object",
+  fieldOrder: ["title", "stamp"],
   properties: {
     title: { type: "string", field: "text" },
     stamp: { type: "string", field: "text" },
@@ -277,7 +300,10 @@ const withSmoke = (section) => ({
   sections: { ...(saved.sections ?? {}), smoke: section },
   globals: [
     ...(saved.globals ?? []).filter((g) => g.slug !== "smoke"),
-    { slug: "smoke", description: "Smoke test", sections: ["smoke"] },
+    {
+      slug: "smoke", description: "Smoke test", sections: ["smoke"],
+      defaults: [{ name: "smoke", data: { title: "Template", stamp: "" } }],
+    },
   ],
   collections: saved.collections ?? [],
 });
@@ -287,7 +313,6 @@ const smokeEntry = (data) => ({
   sections: [{ name: "smoke", data }],
 });
 
-const baseUrl = mcpUrl.replace(/\/mcp$/, "");
 try {
   check(
     refused(
@@ -391,6 +416,11 @@ try {
   // Clean up guest if left over from an interrupted run.
   await call(admin.token, "member_revoke", { iss: guest.iss, sub: guest.sub });
 
+  const guestSchema = await call(guest.token, "schema_get");
+  check(
+    guestSchema.globals?.find((g) => g.slug === "smoke")?.defaults === undefined && guestSchema.sections?.smoke,
+    "non-members see the schema without entry templates",
+  );
   const guestLive = await call(guest.token, "entry_get", {
     slug: "smoke",
     version: "live",
@@ -421,6 +451,12 @@ try {
     "one-time invite cannot be reused",
   );
 
+  const editorSchema = await call(guest.token, "schema_get");
+  check(
+    editorSchema.globals?.find((g) => g.slug === "smoke")?.defaults?.[0]?.data.title === "Template" &&
+      editorSchema.sections.smoke.fieldOrder.join() === "title,stamp",
+    "editor receives templates and field order after invite",
+  );
   const guestDraft = await call(guest.token, "entry_get", {
     slug: "smoke",
     version: "draft",

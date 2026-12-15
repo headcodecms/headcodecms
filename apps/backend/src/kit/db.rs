@@ -331,7 +331,6 @@ fn initial_backup_delay(config: &BackupConfig) -> Duration {
 #[allow(dead_code)]
 fn prune_backups(dir: &Path, prefix: &str, keep: usize) -> Result<usize> {
     let head = format!("{prefix}-");
-    let latest_name = format!("{prefix}-latest.db");
     let mut snapshots: Vec<PathBuf> = std::fs::read_dir(dir)?
         .filter_map(|entry| entry.ok())
         .map(|entry| entry.path())
@@ -339,10 +338,12 @@ fn prune_backups(dir: &Path, prefix: &str, keep: usize) -> Result<usize> {
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 return false;
             };
-            !name.starts_with('.')
-                && name != latest_name
-                && name.starts_with(&head)
-                && name.ends_with(".db")
+            name.strip_prefix(&head)
+                .and_then(|tail| tail.strip_suffix(".db"))
+                .is_some_and(|stamp| {
+                    stamp.len() == 16
+                        && chrono::NaiveDateTime::parse_from_str(stamp, "%Y%m%dT%H%M%SZ").is_ok()
+                })
         })
         .collect();
 
@@ -400,11 +401,15 @@ mod tests {
         std::fs::write(backups_dir.join("app-20260102T000000Z.db"), b"old2")?;
         std::fs::write(backups_dir.join("other-20260101T000000Z.db"), b"keep")?;
 
+        std::fs::write(backups_dir.join("app-manual.db"), b"keep")?;
+        std::fs::write(backups_dir.join("app-other-20260101T000000Z.db"), b"keep")?;
         let res = db.run_backup_once(&backups_dir, "app", 2).await?;
         assert!(res.size_bytes > 0);
         assert!(res.path.exists());
         assert!(res.latest_path.exists());
         assert_eq!(res.pruned, 1);
+        assert!(backups_dir.join("app-manual.db").exists());
+        assert!(backups_dir.join("app-other-20260101T000000Z.db").exists());
         assert!(!backups_dir.join("app-20260101T000000Z.db").exists());
         assert!(backups_dir.join("app-20260102T000000Z.db").exists());
         assert!(backups_dir.join("other-20260101T000000Z.db").exists());

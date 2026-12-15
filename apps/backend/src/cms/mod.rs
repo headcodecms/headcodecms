@@ -228,11 +228,18 @@ impl Cms {
         Extension(parts): Extension<Parts>,
     ) -> Result<Json<Schema>, ErrorData> {
         let access = self.access(&parts, "schema_get", AccessKind::Read).await?;
+        let member = access.role.is_some();
         access
             .run(async {
                 let conn = self.db.connect().map_err(internal)?;
-                let schema = load_schema(&conn).await?;
-                Ok(Json(schema.schema().clone()))
+                let mut schema = load_schema(&conn).await?.schema().clone();
+                // A template can contain unpublished copy. Only members may read it.
+                if !member {
+                    for entry in schema.globals.iter_mut().chain(&mut schema.collections) {
+                        entry.defaults.clear();
+                    }
+                }
+                Ok(Json(schema))
             })
             .await
     }
@@ -357,21 +364,30 @@ impl Cms {
                 let sections_str = serde_json::to_string(&sections_val).map_err(internal)?;
                 let now = Utc::now().to_rfc3339();
 
-                conn.execute(
-                    "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
-                     VALUES (?1, ?2, ?3, ?4, ?5) \
-                     ON CONFLICT (version, slug) DO UPDATE SET \
-                       sections = excluded.sections, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
-                    (
-                        params.version.as_str(),
-                        params.slug.as_str(),
-                        sections_str.as_str(),
-                        now.as_str(),
-                        caller.sub.as_str(),
-                    ),
-                )
-                .await
-                .map_err(internal)?;
+                let event = db::transaction(&conn, internal, || async {
+                    conn.execute(
+                        "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
+                         VALUES (?1, ?2, ?3, ?4, ?5) \
+                         ON CONFLICT (version, slug) DO UPDATE SET \
+                           sections = excluded.sections, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+                        (
+                            params.version.as_str(),
+                            params.slug.as_str(),
+                            sections_str.as_str(),
+                            now.as_str(),
+                            caller.sub.as_str(),
+                        ),
+                    )
+                    .await
+                    .map_err(internal)?;
+                    if params.version == Version::Live {
+                        return self.queue_refresh(&conn, "headcode.live.updated", &caller.sub, json!({ "slug": params.slug })).await.map(Some);
+                    }
+                    Ok(None)
+                }).await?;
+                if let Some(id) = event {
+                    self.notify_site(&conn, Some(&id)).await;
+                }
 
                 Ok(Json(Entry {
                     slug: params.slug,
@@ -397,23 +413,43 @@ impl Cms {
             .await?
             .with_target(&params.slug);
         access.require(Role::Editor, "change entries")?;
+        let caller = access.caller;
         access
             .run(async {
                 let conn = self.db.connect().map_err(internal)?;
-                let deleted = conn
-                    .execute(
-                        "DELETE FROM entries WHERE version = ?1 AND slug = ?2",
-                        (params.version.as_str(), params.slug.as_str()),
-                    )
-                    .await
-                    .map_err(internal)?;
-                if deleted == 0 {
-                    return Err(refused(format!(
-                        "No entry {} in {}.",
-                        params.slug,
-                        params.version.as_str()
-                    )));
+                let event = db::transaction(&conn, internal, || async {
+                    let deleted = conn
+                        .execute(
+                            "DELETE FROM entries WHERE version = ?1 AND slug = ?2",
+                            (params.version.as_str(), params.slug.as_str()),
+                        )
+                        .await
+                        .map_err(internal)?;
+                    if deleted == 0 {
+                        return Err(refused(format!(
+                            "No entry {} in {}.",
+                            params.slug,
+                            params.version.as_str()
+                        )));
+                    }
+                    if params.version == Version::Live {
+                        return self
+                            .queue_refresh(
+                                &conn,
+                                "headcode.live.deleted",
+                                &caller.sub,
+                                json!({ "slug": params.slug }),
+                            )
+                            .await
+                            .map(Some);
+                    }
+                    Ok(None)
+                })
+                .await?;
+                if let Some(id) = event {
+                    self.notify_site(&conn, Some(&id)).await;
                 }
+
                 let entries = list_entries_summary(&conn, params.version)
                     .await
                     .map_err(internal)?;
@@ -438,7 +474,7 @@ impl Cms {
                 let conn = self.db.connect().map_err(internal)?;
                 let schema = load_schema(&conn).await?;
 
-                let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
+                let (entries, snapshot, event_id) = db::transaction(&conn, internal, || async {
                     let draft = fetch_version_entries(&conn, "draft")
                         .await
                         .map_err(internal)?;
@@ -477,30 +513,22 @@ impl Cms {
 
                     let slugs: Vec<&str> = draft.iter().map(|e| e.slug.as_str()).collect();
                     let event_data = json!({ "entries": count, "snapshot": snapshot, "slugs": slugs });
-                    let emitted = events::emit(
-                        &conn,
-                        &self.base_url,
-                        "headcode.published",
-                        Some(&caller.sub),
-                        event_data.clone(),
-                    )
-                    .await
-                    .map_err(internal)?;
+                    let event_id = self.queue_refresh(&conn, "headcode.published", &caller.sub, event_data.clone()).await?;
                     members::audit(&conn, &caller.sub, "publish", event_data)
                         .await
                         .map_err(internal)?;
-                    Ok((count, snapshot, emitted))
+                    Ok((count, snapshot, event_id))
                 })
                 .await?;
 
                 let site_refreshed = self
-                    .notify_site(&conn, &emitted.id, "headcode.published", &emitted.payload)
+                    .notify_site(&conn, Some(&event_id))
                     .await;
 
                 Ok(Json(Published {
                     entries,
                     snapshot,
-                    event_id: emitted.id,
+                    event_id,
                     site_refreshed,
                 }))
             })
@@ -563,7 +591,7 @@ impl Cms {
             .run(async {
                 let conn = self.db.connect().map_err(internal)?;
 
-                let (entries, snapshot, emitted) = db::transaction(&conn, internal, || async {
+                let (entries, snapshot, event_id) = db::transaction(&conn, internal, || async {
                     let mut rows = conn
                         .query(
                             "SELECT entries FROM snapshots WHERE id = ?1",
@@ -603,30 +631,27 @@ impl Cms {
                     let count = restored_entries.len();
                     let event_data =
                         json!({ "to": params.snapshot, "snapshot": snapshot, "entries": count });
-                    let emitted = events::emit(
-                        &conn,
-                        &self.base_url,
-                        "headcode.rolled_back",
-                        Some(&caller.sub),
-                        event_data.clone(),
-                    )
-                    .await
-                    .map_err(internal)?;
+                    let event_id = self
+                        .queue_refresh(
+                            &conn,
+                            "headcode.rolled_back",
+                            &caller.sub,
+                            event_data.clone(),
+                        )
+                        .await?;
                     members::audit(&conn, &caller.sub, "rollback", event_data)
                         .await
                         .map_err(internal)?;
-                    Ok((count, snapshot, emitted))
+                    Ok((count, snapshot, event_id))
                 })
                 .await?;
 
-                let site_refreshed = self
-                    .notify_site(&conn, &emitted.id, "headcode.rolled_back", &emitted.payload)
-                    .await;
+                let site_refreshed = self.notify_site(&conn, Some(&event_id)).await;
 
                 Ok(Json(RolledBack {
                     entries,
                     snapshot,
-                    event_id: emitted.id,
+                    event_id,
                     site_refreshed,
                 }))
             })
@@ -1159,56 +1184,96 @@ impl Cms {
         Ok(Access { caller, role, call })
     }
 
-    async fn notify_site(
+    // One cache tag covers the whole site. A newer refresh supersedes any pending one.
+    async fn queue_refresh(
         &self,
         conn: &Connection,
-        event_id: &str,
         topic: &str,
-        payload: &str,
-    ) -> bool {
-        let from_db = match read_revalidate_target(conn).await {
-            Ok(target) => target,
-            Err(error) => {
-                tracing::warn!(%error, "could not read revalidate settings");
-                None
+        actor: &str,
+        data: Value,
+    ) -> Result<String, ErrorData> {
+        let event = events::emit(conn, &self.base_url, topic, Some(actor), data)
+            .await
+            .map_err(internal)?;
+        conn.execute(
+            "UPDATE settings SET pending_revalidation = ?1 WHERE id = 1",
+            [event.id.as_str()],
+        )
+        .await
+        .map_err(internal)?;
+        Ok(event.id)
+    }
+
+    pub fn spawn_revalidation_worker(self) {
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                match self.db.connect() {
+                    Ok(conn) => {
+                        self.notify_site(&conn, None).await;
+                    }
+                    Err(error) => tracing::warn!(%error, "could not open site refresh queue"),
+                }
             }
-        };
-        let target = from_db.or_else(|| {
-            let url = std::env::var("HEADCODE_REVALIDATE_URL").ok()?;
-            let secret = std::env::var("HEADCODE_REVALIDATE_SECRET").ok()?;
-            (!url.is_empty() && !secret.is_empty()).then_some((url, secret))
         });
-        let Some((url, secret)) = target else {
-            return false;
+    }
+
+    async fn notify_site(&self, conn: &Connection, event_id: Option<&str>) -> bool {
+        self.deliver_refresh(conn, event_id)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "could not process site refresh");
+                false
+            })
+    }
+
+    async fn deliver_refresh(&self, conn: &Connection, event_id: Option<&str>) -> Result<bool> {
+        let mut rows = conn
+            .query(
+                "SELECT o.id, o.source, o.topic, o.payload, s.revalidate_url, s.revalidate_secret \
+                 FROM settings s JOIN outbox o ON o.id = s.pending_revalidation \
+                 WHERE s.id = 1 AND (?1 IS NULL OR o.id = ?1)",
+                [event_id],
+            )
+            .await?;
+        let Some(row) = rows.next().await? else {
+            return Ok(false);
         };
-        events::deliver_once(
+        drop(rows);
+        let id: String = row.get(0)?;
+        let url: Option<String> = row.get(4)?;
+        let secret: Option<String> = row.get(5)?;
+        let target = url
+            .zip(secret)
+            .filter(|(u, s)| !u.is_empty() && !s.is_empty())
+            .or_else(|| {
+                let url = std::env::var("HEADCODE_REVALIDATE_URL").ok()?;
+                let secret = std::env::var("HEADCODE_REVALIDATE_SECRET").ok()?;
+                (!url.is_empty() && !secret.is_empty()).then_some((url, secret))
+            });
+        let Some((url, secret)) = target else {
+            return Ok(false);
+        };
+        let delivered = events::deliver_once(
             &self.http,
             &url,
             &secret,
-            event_id,
-            &self.base_url,
-            topic,
-            payload,
+            &id,
+            &row.get::<String>(1)?,
+            &row.get::<String>(2)?,
+            &row.get::<String>(3)?,
         )
-        .await
+        .await;
+        if delivered {
+            // A delayed response must never acknowledge a newer write.
+            conn.execute(
+                "UPDATE settings SET pending_revalidation = NULL WHERE pending_revalidation = ?1",
+                [id.as_str()],
+            )
+            .await?;
+        }
+        Ok(delivered)
     }
-}
-
-async fn read_revalidate_target(conn: &Connection) -> Result<Option<(String, String)>> {
-    let mut rows = conn
-        .query(
-            "SELECT revalidate_url, revalidate_secret FROM settings WHERE id = 1",
-            (),
-        )
-        .await?;
-    let Some(row) = rows.next().await? else {
-        return Ok(None);
-    };
-    let url: Option<String> = row.get(0)?;
-    let secret: Option<String> = row.get(1)?;
-    Ok(url
-        .zip(secret)
-        .filter(|(u, s)| !u.is_empty() && !s.is_empty()))
 }
 
 async fn recheck_admin(conn: &Connection, caller: &Caller) -> Result<(), ErrorData> {
@@ -1487,6 +1552,59 @@ fn invalid(schema: &Compiled, entries: Vec<(String, String, Value)>) -> Vec<Inva
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn site_refresh_retries_failed_delivery_and_skips_superseded_events() -> Result<()> {
+        use axum::{Router, http::StatusCode, routing::post};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let url = format!("http://{}/", listener.local_addr()?);
+        let app = Router::new().route(
+            "/",
+            post(move || async move {
+                if counter.fetch_add(1, Ordering::SeqCst) == 0 {
+                    StatusCode::SERVICE_UNAVAILABLE
+                } else {
+                    StatusCode::NO_CONTENT
+                }
+            }),
+        );
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let dir = std::env::temp_dir().join(format!("headcode-refresh-{}", Uuid::new_v4()));
+        let db = Db::open(&dir.join("headcode.db").to_string_lossy()).await?;
+        db.migrate(crate::MIGRATIONS).await?;
+        let conn = db.connect()?;
+        conn.execute(
+            "UPDATE settings SET revalidate_url = ?1, revalidate_secret = 'test'",
+            [url],
+        )
+        .await?;
+        let cms = Cms {
+            db,
+            data_dir: dir.clone(),
+            base_url: "local".into(),
+            storage: LocalStorage::new(dir.join("media"))?,
+            skills: None,
+            http: reqwest::Client::new(),
+        };
+        let old = cms
+            .queue_refresh(&conn, "headcode.published", "actor", json!({}))
+            .await?;
+        let latest = cms
+            .queue_refresh(&conn, "headcode.live.updated", "actor", json!({}))
+            .await?;
+        assert!(!cms.deliver_refresh(&conn, Some(&old)).await?);
+        assert!(!cms.deliver_refresh(&conn, Some(&latest)).await?);
+        assert!(cms.deliver_refresh(&cms.db.connect()?, None).await?);
+        assert!(!cms.deliver_refresh(&conn, None).await?);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        server.abort();
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
 
     #[test]
     fn changes_ignore_section_ids_and_detect_live_newer() {

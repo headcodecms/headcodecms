@@ -3,10 +3,10 @@
   "source": "markustripp/mstack",
   "version": "0.2.0",
   "modules": {
-    "core": ["src/kit/audit.rs", "src/kit/mcp.rs", "src/kit/skills.rs", "src/kit/storage.rs"],
-    "auth": ["src/kit/auth.rs"],
-    "db-turso": ["src/kit/db.rs"],
-    "events": ["src/kit/events.rs"],
-    "members": ["src/kit/members.rs"]
+    "core": "0.3.2",
+    "auth": "0.2.0",
+    "db-turso": "0.2.1",
+    "events": "0.1.0",
+    "members": "0.1.0"
   }
 }

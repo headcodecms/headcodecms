@@ -1,6 +1,6 @@
 // Writes, from headcode/config.ts:
 // - headcode.schema.json: the schema for the backend (MCP schema_push, or
-//   `headcode schema <project> headcode.schema.json` locally),
+//   `headcode schema headcode.schema.json` locally),
 // - headcode.seed.json: default entries for a fresh project (`headcode seed`):
 //   every global, and one sample item per collection.
 import { writeFileSync } from 'node:fs'
@@ -29,14 +29,28 @@ for (const config of [...globals, ...collections])
         description: section.description,
       }),
       // Fields with a default may be left out.
-      { io: 'input' },
+      {
+        io: 'input',
+        // JSON object keys may be reordered by the backend, also inside lists.
+        override({ jsonSchema }) {
+          if (jsonSchema.properties)
+            jsonSchema.fieldOrder = Object.keys(jsonSchema.properties)
+        },
+      },
     )
 
-const entryType = ({ slug, path, description, sections }: EntryConfig) => ({
+const entryType = ({
+  slug,
+  path,
+  description,
+  sections,
+  defaults,
+}: EntryConfig) => ({
   slug,
   ...(path ? { path } : {}),
   description,
   sections: sections.map((section) => section.name),
+  defaults,
 })
 
 const slugify = (value: string) =>

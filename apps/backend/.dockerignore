@@ -5,3 +5,8 @@ node_modules
 .neon
 .vercel
 .env*
+web/node_modules
+web/dist
+web/.turbo
+web/.env*
+data

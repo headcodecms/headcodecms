@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - apps/backend/web
 
 # Every app keeps its own pnpm-lock.yaml, so it can be copied out on its own.
 sharedWorkspaceLockfile: false

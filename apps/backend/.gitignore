@@ -4,3 +4,4 @@ storage/
 .env*
 .neon
 .vercel
+data/

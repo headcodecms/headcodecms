@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow, bail};
+use axum::{Json, response::Redirect, routing::get};
 use chrono::Utc;
 use headcode::{
     MIGRATIONS,
@@ -15,7 +16,7 @@ use headcode::{
         events,
         mcp::{self, SessionMode},
         members::{self, Role},
-        skills,
+        skills, spa,
         storage::LocalStorage,
     },
     router,
@@ -164,6 +165,24 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
         _ => SessionMode::Stateless,
     };
 
+    // Vite can finish its first watch build after the server starts.
+    let assets = spa::router(env("MSTACK_WEB_DIR", "./web/dist"));
+    let issuer = issuers.first().context("set AUTH_ISSUERS for the admin")?;
+    let config = spa::SpaAuthConfig::from_issuer_entry(
+        "Headcode CMS",
+        &base_url,
+        issuer,
+        std::env::var("MSTACK_WEB_CLIENT_ID").ok(),
+        http.clone(),
+    );
+    let site = site_url(&db, &base_url).await?;
+    let web = spa::auth_router(config)
+        .route("/", get(|| async { Redirect::temporary("/admin") }))
+        .route(
+            "/admin/config",
+            get(move || async move { Json(serde_json::json!({ "site": site })) }),
+        )
+        .nest_service("/admin", assets);
     let auth = Auth::new("Headcode CMS", &base_url, issuers, http.clone());
     let cms = Cms {
         db,
@@ -173,10 +192,43 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
         data_dir,
         skills: catalog,
     };
-    let app = router(cms, auth, mode)?;
+    cms.clone().spawn_revalidation_worker();
+    let app = router(cms, auth, mode)?.merge(web);
 
     tracing::info!("headcode on {base_url}, MCP at {base_url}/mcp");
     mcp::serve(&host, &port, app).await
+}
+
+// Only expose the public origin, never the hook path, query or secret.
+async fn site_url(db: &Db, base_url: &str) -> Result<Option<String>> {
+    let mut url = env("SITE_URL", "");
+    if url.is_empty() {
+        let mut rows = db
+            .connect()?
+            .query("SELECT revalidate_url FROM settings WHERE id = 1", ())
+            .await?;
+        url = match rows.next().await? {
+            Some(row) => row.get::<Option<String>>(0)?,
+            None => None,
+        }
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| env("HEADCODE_REVALIDATE_URL", ""));
+    }
+    if url.is_empty() {
+        // Never send a hosted tenant's preview token to a local development site.
+        if !matches!(
+            reqwest::Url::parse(base_url)?.host_str(),
+            Some("localhost" | "127.0.0.1" | "[::1]")
+        ) {
+            return Ok(None);
+        }
+        url = "http://localhost:3082".into();
+    }
+    let site = reqwest::Url::parse(&url).context("invalid public SITE_URL")?;
+    if !matches!(site.scheme(), "http" | "https") {
+        bail!("SITE_URL must be an HTTP(S) URL");
+    }
+    Ok(Some(site.origin().ascii_serialization()))
 }
 
 fn write_secret_file(path: &std::path::Path, content: &str) -> Result<()> {
@@ -201,16 +253,13 @@ async fn create_invite(db: &Db, role: &str, label: &str) -> Result<()> {
     let conn = db.connect()?;
     let (info, token) = members::create_invite(&conn, role, label, 72, "cli").await?;
     println!("{token}");
-    if let Ok(site_url) = std::env::var("SITE_URL")
-        && !site_url.is_empty()
-    {
-        eprintln!(
-            "Invite ({}, expires {}): {}/admin?invite={token}",
-            info.role.as_str(),
-            info.expires_at,
-            site_url.trim_end_matches('/')
-        );
-    }
+    let cms = env("HEADCODE_URL", &env("MSTACK_URL", "http://localhost:3080"));
+    eprintln!(
+        "Invite ({}, expires {}): {}/admin?invite={token}",
+        info.role.as_str(),
+        info.expires_at,
+        cms.trim_end_matches('/')
+    );
     Ok(())
 }
 

@@ -1,47 +1,20 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-import { cookie, expiresIn, requestTokens, setTokens } from '@/headcode/admin'
-import { requestOrigin } from '@/headcode/utils'
-
 const wantsMarkdown = (req: NextRequest) =>
   req.nextUrl.searchParams.has('md') ||
   (req.headers.get('accept') ?? '')
     .split(',')
     .some((type) => type.split(';')[0].trim().toLowerCase() === 'text/markdown')
 
-// The admin needs a valid access token; an expired one is refreshed here,
-// where cookies can still be set for this request and the response.
-const admin = async (req: NextRequest) => {
+export default function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
-  const origin = requestOrigin(req)
-  if (['/admin/login', '/admin/callback', '/admin/logout'].includes(pathname))
-    return NextResponse.next()
-  const access = req.cookies.get(cookie.access)?.value
-  if (access && expiresIn(access) > 60) return NextResponse.next()
-  const refresh = req.cookies.get(cookie.refresh)?.value
-  const tokens =
-    refresh &&
-    (await requestTokens({
-      grant_type: 'refresh_token',
-      refresh_token: refresh,
-    }))
-  if (tokens) {
-    req.cookies.set(cookie.access, tokens.access_token)
-    const res = NextResponse.next({ request: { headers: req.headers } })
-    setTokens(res, tokens)
-    return res
+  // Preserve editor deep links and one-time invites on the CMS origin.
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    const url = new URL(process.env.HEADCODE_URL ?? 'http://localhost:3080')
+    url.pathname = pathname
+    url.search = req.nextUrl.search
+    return NextResponse.redirect(url)
   }
-  // Data requests get a 401, pages the sign-in.
-  if (pathname === '/admin/api' || pathname === '/admin/media')
-    return Response.json({ error: 'Not signed in.' }, { status: 401 })
-  const login = new URL('/admin/login', origin)
-  login.searchParams.set('returnTo', `${pathname}${req.nextUrl.search}`)
-  return NextResponse.redirect(login)
-}
-
-export default async function proxy(req: NextRequest) {
-  const { pathname } = req.nextUrl
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) return admin(req)
 
   // Site pages live under app/(site)/[version]: `live`, or `preview-<token>`
   // for /preview/<token>/... (the draft, for everyone with the link).

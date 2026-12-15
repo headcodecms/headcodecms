@@ -5,4 +5,5 @@ pub mod events;
 pub mod mcp;
 pub mod members;
 pub mod skills;
+pub mod spa;
 pub mod storage;

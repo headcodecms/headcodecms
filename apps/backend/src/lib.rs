@@ -24,6 +24,7 @@ pub const MIGRATIONS: &[&str] = &[
     events::MIGRATION_SQL,
     members::MIGRATION_SQL,
     cms::MIGRATION_SQL,
+    "ALTER TABLE settings ADD COLUMN pending_revalidation TEXT;",
 ];
 
 const MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;

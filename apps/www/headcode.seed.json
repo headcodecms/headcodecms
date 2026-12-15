@@ -239,7 +239,7 @@
       {
         "name": "text",
         "data": {
-          "content": "Headcode CMS is intentionally split into two small, independent pieces:\n\n1. **`apps/backend`** — a single-tenant Rust MCP server built on [mstack](https://github.com/markustripp/mstack) using `axum`, `rmcp`, and native embedded `turso`. No external database server, ~14 ms boot time, ~8 MB of RAM.\n2. **`apps/base`** (or your own Next.js site like `apps/www`) — a plain Next.js app with typed Zod sections in `headcode/sections.ts`, a built-in `/admin` UI, and instant cache revalidation on publish.\n\n## Prerequisites\n\n- **Node.js** + **pnpm** for the Next.js site\n- **Rust** (`rustup`) for the single-tenant backend\n\n## 1. Clone and run locally\n\nClone `main` and start both the Rust backend (`:3080`) and the Next.js starter (`:3082`):"
+          "content": "Headcode CMS has two application deployments and uses a shared auth service.\n\n1. **`apps/backend`** runs the Rust MCP server, embedded Turso and the Vite editor at `/admin` in one [mstack](https://github.com/markustripp/mstack) container.\n2. **`apps/base`** (or your own site like `apps/www`) renders the public website and the draft preview in Next.js. It defines sections in `headcode/sections.ts` and refreshes the cache through a signed hook.\n\n## Prerequisites\n\n- **Node.js** + **pnpm** for the Next.js site\n- **Rust** (`rustup`) for the single-tenant backend\n\n## 1. Clone and run locally\n\nClone `main` and start both the Rust backend (`:3080`) and the Next.js starter (`:3082`):"
         }
       },
       {
@@ -269,7 +269,7 @@
       {
         "name": "text",
         "data": {
-          "content": "## 2. Claim your first zero-PII admin invite\n\nThe `invite create admin \"Owner\"` command prints a one-time link:\n\n```text\nhttp://localhost:3082/admin?invite=<one-time-token>\n```\n\nOpen that link in your browser, sign in with Better Auth, and Headcode hashes and redeems the token — mapping your verified `(iss, sub)` identity to the `admin` role without ever storing your email address inside the CMS database.\n\nOn first boot in production (when no member exists yet), the backend also automatically writes a 24-hour bootstrap invite file (`0600`) to `/data/bootstrap-invite.txt` and deletes it as soon as it is redeemed.\n\n## 3. Connect your AI over MCP\n\nPoint Claude Code, Codex, or OpenCode at `http://localhost:3080/mcp` (or your deployed domain `https://cms.yourdomain.com/mcp`):"
+          "content": "## 2. Claim your first zero-PII admin invite\n\nThe `invite create admin \"Owner\"` command prints a one-time link:\n\n```text\nhttp://localhost:3080/admin?invite=<one-time-token>\n```\n\nOpen that link in your browser, sign in with Better Auth, and Headcode hashes and redeems the token — mapping your verified `(iss, sub)` identity to the `admin` role without ever storing your email address inside the CMS database.\n\nOn first boot in production (when no member exists yet), the backend also automatically writes a 24-hour bootstrap invite file (`0600`) to `/data/bootstrap-invite.txt` and deletes it as soon as it is redeemed.\n\n## 3. Connect your AI over MCP\n\nPoint Claude Code, Codex, or OpenCode at `http://localhost:3080/mcp` (or your deployed domain `https://cms.yourdomain.com/mcp`):"
         }
       },
       {

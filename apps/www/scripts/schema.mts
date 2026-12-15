@@ -27,14 +27,28 @@ for (const config of [...globals, ...collections])
         title: section.label,
         description: section.description,
       }),
-      { io: 'input' },
+      {
+        io: 'input',
+        // JSON object keys may be reordered by the backend, also inside lists.
+        override({ jsonSchema }) {
+          if (jsonSchema.properties)
+            jsonSchema.fieldOrder = Object.keys(jsonSchema.properties)
+        },
+      },
     )
 
-const entryType = ({ slug, path, description, sections }: EntryConfig) => ({
+const entryType = ({
+  slug,
+  path,
+  description,
+  sections,
+  defaults,
+}: EntryConfig) => ({
   slug,
   ...(path ? { path } : {}),
   description,
   sections: sections.map((section) => section.name),
+  defaults,
 })
 
 const write = (file: string, value: unknown) => {

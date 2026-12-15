@@ -1,4 +1,4 @@
-import { cacheLife, cacheTag, revalidateTag } from 'next/cache'
+import { cacheLife, cacheTag } from 'next/cache'
 import { connection } from 'next/server'
 
 import { headcodeConfig } from '@/headcode/config'
@@ -22,8 +22,6 @@ const backendUrl = (
 ).replace(/\/$/, '')
 
 export const headcodeTag = 'headcode'
-
-export const expireSite = () => revalidateTag(headcodeTag, { expire: 0 })
 
 type BackendEntry = {
   slug: string

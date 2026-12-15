@@ -20,7 +20,11 @@
         }
       },
       "title": "Page Meta",
-      "description": "SEO title and description of the page. Keep it first on every page."
+      "description": "SEO title and description of the page. Keep it first on every page.",
+      "fieldOrder": [
+        "title",
+        "description"
+      ]
     },
     "home-hero": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -41,7 +45,10 @@
                 "title": "Label",
                 "type": "string"
               }
-            }
+            },
+            "fieldOrder": [
+              "label"
+            ]
           }
         },
         "title": {
@@ -80,7 +87,12 @@
               "default": false,
               "type": "boolean"
             }
-          }
+          },
+          "fieldOrder": [
+            "title",
+            "url",
+            "openInNewWindow"
+          ]
         },
         "secondaryButton": {
           "default": {
@@ -104,11 +116,23 @@
               "default": false,
               "type": "boolean"
             }
-          }
+          },
+          "fieldOrder": [
+            "title",
+            "url",
+            "openInNewWindow"
+          ]
         }
       },
       "title": "Homepage Hero",
-      "description": "Main hero at the top of the homepage. Wrap one accent word in *asterisks* for Instrument Serif italics."
+      "description": "Main hero at the top of the homepage. Wrap one accent word in *asterisks* for Instrument Serif italics.",
+      "fieldOrder": [
+        "facts",
+        "title",
+        "description",
+        "primaryButton",
+        "secondaryButton"
+      ]
     },
     "feature-row": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -257,7 +281,12 @@
               "default": false,
               "type": "boolean"
             }
-          }
+          },
+          "fieldOrder": [
+            "title",
+            "url",
+            "openInNewWindow"
+          ]
         },
         "showAllFeaturesLink": {
           "default": false,
@@ -267,7 +296,18 @@
         }
       },
       "title": "Feature Row",
-      "description": "Split feature section with bespoke visual, tagline, headline (supports *italics*), copy, and optional CTA."
+      "description": "Split feature section with bespoke visual, tagline, headline (supports *italics*), copy, and optional CTA.",
+      "fieldOrder": [
+        "anchor",
+        "theme",
+        "imageSide",
+        "visual",
+        "tagline",
+        "title",
+        "text",
+        "cta",
+        "showAllFeaturesLink"
+      ]
     },
     "cta-band": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -308,7 +348,12 @@
               "default": false,
               "type": "boolean"
             }
-          }
+          },
+          "fieldOrder": [
+            "title",
+            "url",
+            "openInNewWindow"
+          ]
         },
         "secondaryButton": {
           "default": {
@@ -332,11 +377,22 @@
               "default": false,
               "type": "boolean"
             }
-          }
+          },
+          "fieldOrder": [
+            "title",
+            "url",
+            "openInNewWindow"
+          ]
         }
       },
       "title": "Call to Action",
-      "description": "Closing CTA band on the homepage."
+      "description": "Closing CTA band on the homepage.",
+      "fieldOrder": [
+        "title",
+        "description",
+        "primaryButton",
+        "secondaryButton"
+      ]
     },
     "llms-txt": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -350,7 +406,10 @@
         }
       },
       "title": "llms.txt",
-      "description": "Markdown served at /llms.txt for AI agents."
+      "description": "Markdown served at /llms.txt for AI agents.",
+      "fieldOrder": [
+        "content"
+      ]
     },
     "article-meta": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -471,7 +530,20 @@
         }
       },
       "title": "Article Meta",
-      "description": "Metadata for an article: title, italic headline, excerpt, typographic cover, tag, author, date, reading time, and featured flag. Keep first."
+      "description": "Metadata for an article: title, italic headline, excerpt, typographic cover, tag, author, date, reading time, and featured flag. Keep first.",
+      "fieldOrder": [
+        "title",
+        "description",
+        "headline",
+        "excerpt",
+        "summary",
+        "cover",
+        "tag",
+        "author",
+        "publishedAt",
+        "readingTime",
+        "featured"
+      ]
     },
     "text": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -485,7 +557,10 @@
         }
       },
       "title": "Text",
-      "description": "Markdown rich text with headings (## / ###), lists, links, blockquotes, horizontal rules, and fenced code blocks."
+      "description": "Markdown rich text with headings (## / ###), lists, links, blockquotes, horizontal rules, and fenced code blocks.",
+      "fieldOrder": [
+        "content"
+      ]
     },
     "snippet": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -530,12 +605,22 @@
                 "title": "Command",
                 "type": "string"
               }
-            }
+            },
+            "fieldOrder": [
+              "value",
+              "label",
+              "command"
+            ]
           }
         }
       },
       "title": "Command Snippet",
-      "description": "Copyable CLI command tabs (e.g. Claude Code, Codex, OpenCode) inside an article or page."
+      "description": "Copyable CLI command tabs (e.g. Claude Code, Codex, OpenCode) inside an article or page.",
+      "fieldOrder": [
+        "title",
+        "description",
+        "tabs"
+      ]
     },
     "code": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -563,7 +648,12 @@
         }
       },
       "title": "Code / Output Block",
-      "description": "Syntax-highlighted code or expected MCP response block with filename label."
+      "description": "Syntax-highlighted code or expected MCP response block with filename label.",
+      "fieldOrder": [
+        "filename",
+        "language",
+        "code"
+      ]
     },
     "image": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -598,6 +688,13 @@
                 "src",
                 "width",
                 "height"
+              ],
+              "fieldOrder": [
+                "src",
+                "alt",
+                "width",
+                "height",
+                "blurDataURL"
               ]
             },
             {
@@ -619,7 +716,12 @@
         }
       },
       "title": "Image",
-      "description": "Standalone figure with alt text and optional caption."
+      "description": "Standalone figure with alt text and optional caption.",
+      "fieldOrder": [
+        "image",
+        "alt",
+        "caption"
+      ]
     }
   },
   "globals": [
@@ -632,6 +734,97 @@
         "home-hero",
         "feature-row",
         "cta-band"
+      ],
+      "defaults": [
+        {
+          "name": "meta",
+          "data": {
+            "title": "Headcode CMS · Rust MCP CMS built on mstack",
+            "description": "Open-source, EU-compliant Rust MCP CMS built on mstack with embedded Turso, rmcp (Skills over MCP), OAuth 2.1 via Better Auth, and a plain Next.js frontend."
+          }
+        },
+        {
+          "name": "home-hero",
+          "data": {
+            "facts": [
+              {
+                "label": "Free & open source (MIT)"
+              },
+              {
+                "label": "Built on mstack (Rust)"
+              },
+              {
+                "label": "EU-compliant · Own servers"
+              }
+            ],
+            "title": "A *real* CMS on a Rust MCP core.",
+            "description": "Headcode turns your static website into a fast content platform powered by mstack: a secure, performant, scalable, and low-cost Rust MCP backend. Agents edit over MCP, your team in a simple admin. EU-compliant by design, running on European servers or your own hardware, with every component free and open source.",
+            "primaryButton": {
+              "title": "Get started",
+              "url": "/docs",
+              "openInNewWindow": false
+            },
+            "secondaryButton": {
+              "title": "Try read-only demo",
+              "url": "#try",
+              "openInNewWindow": false
+            }
+          }
+        },
+        {
+          "name": "feature-row",
+          "data": {
+            "anchor": "try",
+            "theme": "theme-black",
+            "imageSide": "right",
+            "visual": "try",
+            "tagline": "Live demo · Read-only",
+            "title": "Try the live demo. *Read-only*.",
+            "text": "Open the real website and /admin, or connect Claude, ChatGPT or OpenCode to our live MCP server using your email via OAuth, with nothing to install and no API key to copy. You can inspect every page, schema and MCP tool freely; writes are simply locked so anyone can explore safely.",
+            "cta": {
+              "title": "How to try the demo",
+              "url": "/articles/try-the-demo",
+              "openInNewWindow": false
+            },
+            "showAllFeaturesLink": false
+          }
+        },
+        {
+          "name": "feature-row",
+          "data": {
+            "anchor": "mstack",
+            "theme": "theme-gray",
+            "imageSide": "left",
+            "visual": "rust",
+            "tagline": "Built in Rust",
+            "title": "A small core, *written in Rust*.",
+            "text": "Under the hood, Headcode runs as one Rust binary built on [mstack](https://github.com/markustripp/mstack) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the official Rust SDK for MCP, including Skills over MCP), with embedded Turso and OAuth 2.1 via Better Auth. It boots in ~14 ms in ~8 MB of RAM and validates every write against your schema.",
+            "cta": {
+              "title": "Why I built mstack",
+              "url": "/articles/why-mstack-is-single-tenant-rust",
+              "openInNewWindow": false
+            },
+            "showAllFeaturesLink": true
+          }
+        },
+        {
+          "name": "feature-row",
+          "data": {
+            "anchor": "eu-gdpr",
+            "theme": "theme-white",
+            "imageSide": "right",
+            "visual": "eu",
+            "tagline": "EU-compliant & self-hosted",
+            "title": "GDPR-ready by design. *Your* servers.",
+            "text": "Every component is free and permissively open source (MIT and Apache 2.0). Backends store no personal data (no emails or user profiles), isolate each site or service in its own Rust container and Turso file, and run on German Hetzner servers (~€6 a month) or your own on-premises hardware, with no US SaaS lock-in and no per-seat fees.",
+            "cta": {
+              "title": "Why it fits European companies",
+              "url": "/articles/eu-gdpr-compliant-headcode-mstack",
+              "openInNewWindow": false
+            },
+            "showAllFeaturesLink": false
+          }
+        }
       ]
     },
     {
@@ -640,6 +833,14 @@
       "description": "Agent-readable Markdown served from /llms.txt.",
       "sections": [
         "llms-txt"
+      ],
+      "defaults": [
+        {
+          "name": "llms-txt",
+          "data": {
+            "content": "# Headcode CMS\n\n> Headcode CMS is an open-source, EU-compliant, single-tenant Rust MCP content platform built on mstack (embedded Turso, rmcp with Skills over MCP, Better Auth OAuth 2.1, no personal data stored in backends) paired with a plain Next.js frontend.\n\n## Summary\n\nHeadcode CMS lets agents draft structured content over MCP (23 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.\n\n## Public Read-Only Demo\n\n- Website: https://v4.headcodecms.com\n- Admin UI (read-only): https://v4.headcodecms.com/admin\n- MCP Server (OAuth 2.1, read-only for visitors): https://v4-api.headcodecms.com/mcp\n\n## Key Links\n\n- [Homepage](/?md): Overview of Headcode CMS and mstack.\n- [Articles](/articles?md): Technical essays and guides.\n- [Try the demo](/articles/try-the-demo?md): Setup commands for Claude Code, Codex, and OpenCode plus example MCP queries and expected responses.\n- [Install Headcode](/articles/install-headcode?md): Local quickstart and production deploy on Uncloud + Vercel.\n- [Documentation](/docs): Installation, MCP auth, publishing, and roles.\n- [Features](/features): Full feature overview.\n\n## Repositories\n\n- Headcode CMS: https://github.com/headcodecms/headcodecms\n- mstack (Rust MCP kit): https://github.com/markustripp/mstack"
+          }
+        }
       ]
     }
   ],
@@ -653,6 +854,30 @@
         "snippet",
         "code",
         "image"
+      ],
+      "defaults": [
+        {
+          "name": "article-meta",
+          "data": {
+            "title": "New article title",
+            "description": "Short SEO description for search results and link previews.",
+            "headline": "New *article* title",
+            "excerpt": "One or two sentences summarizing why this article matters.",
+            "summary": "Executive summary for syndication and agent previews.",
+            "cover": "New *article*",
+            "tag": "headcode",
+            "author": "markus-tripp",
+            "publishedAt": 1795867200000,
+            "readingTime": "5",
+            "featured": false
+          }
+        },
+        {
+          "name": "text",
+          "data": {
+            "content": "## Start writing\n\nWrite the article in Markdown. Use headings, lists, quotes, inline code, and links — or add a Command Snippet or Code / Output Block section for runnable examples."
+          }
+        }
       ]
     },
     {
@@ -664,6 +889,21 @@
         "snippet",
         "code",
         "image"
+      ],
+      "defaults": [
+        {
+          "name": "meta",
+          "data": {
+            "title": "Page title · Headcode CMS",
+            "description": "General page description."
+          }
+        },
+        {
+          "name": "text",
+          "data": {
+            "content": "## Page content\n\nEdit this page in /admin or via MCP."
+          }
+        }
       ]
     }
   ]

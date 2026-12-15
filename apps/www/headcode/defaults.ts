@@ -474,10 +474,10 @@ const installHeadcodeArticle = {
     {
       name: text.name,
       data: {
-        content: `Headcode CMS is intentionally split into two small, independent pieces:
+        content: `Headcode CMS has two application deployments and uses a shared auth service.
 
-1. **\`apps/backend\`** — a single-tenant Rust MCP server built on [mstack](${mstackRepoUrl}) using \`axum\`, \`rmcp\`, and native embedded \`turso\`. No external database server, ~14 ms boot time, ~8 MB of RAM.
-2. **\`apps/base\`** (or your own Next.js site like \`apps/www\`) — a plain Next.js app with typed Zod sections in \`headcode/sections.ts\`, a built-in \`/admin\` UI, and instant cache revalidation on publish.
+1. **\`apps/backend\`** runs the Rust MCP server, embedded Turso and the Vite editor at \`/admin\` in one [mstack](${mstackRepoUrl}) container.
+2. **\`apps/base\`** (or your own site like \`apps/www\`) renders the public website and the draft preview in Next.js. It defines sections in \`headcode/sections.ts\` and refreshes the cache through a signed hook.
 
 ## Prerequisites
 
@@ -522,7 +522,7 @@ Clone \`main\` and start both the Rust backend (\`:3080\`) and the Next.js start
 The \`invite create admin "Owner"\` command prints a one-time link:
 
 \`\`\`text
-http://localhost:3082/admin?invite=<one-time-token>
+http://localhost:3080/admin?invite=<one-time-token>
 \`\`\`
 
 Open that link in your browser, sign in with Better Auth, and Headcode hashes and redeems the token — mapping your verified \`(iss, sub)\` identity to the \`admin\` role without ever storing your email address inside the CMS database.

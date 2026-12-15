@@ -24,6 +24,25 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
 
+  admin:
+    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    defaults:
+      run:
+        working-directory: apps/backend/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: apps/backend/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
   base:
     runs-on: blacksmith-4vcpu-ubuntu-2404-arm
     defaults:
@@ -43,7 +62,7 @@ jobs:
 
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend]
+    needs: [backend, admin]
     runs-on: blacksmith-4vcpu-ubuntu-2404-arm
     permissions:
       contents: read

@@ -34,6 +34,9 @@ pub struct EntryType {
     pub description: String,
     /// The section names an entry of this type may use, in any order.
     pub sections: Vec<String>,
+    /// Template for a new entry. Older schemas do not have one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub defaults: Vec<Section>,
 }
 
 #[derive(Clone, Deserialize, Serialize, JsonSchema)]
@@ -90,11 +93,22 @@ impl Schema {
                 }
             }
         }
+        if !problems.is_empty() {
+            return Err(problems);
+        }
+        let compiled = Compiled {
+            schema: self,
+            validators,
+        };
+        for global in &compiled.schema.globals {
+            problems.extend(compiled.check(&global.slug, &global.defaults));
+        }
+        for collection in &compiled.schema.collections {
+            problems
+                .extend(compiled.check(&format!("{}/new", collection.slug), &collection.defaults));
+        }
         if problems.is_empty() {
-            Ok(Compiled {
-                schema: self,
-                validators,
-            })
+            Ok(compiled)
         } else {
             Err(problems)
         }
@@ -243,6 +257,32 @@ mod tests {
         assert_eq!(
             schema.check("blog/Hello", &[]),
             ["\"blog/Hello\" is not in the schema; globals: home; collection items: blog/<name>"]
+        );
+    }
+
+    #[test]
+    fn editor_templates_round_trip_and_follow_section_rules() {
+        let mut raw = json!({
+            "sections": {"hero": {"type": "object", "fieldOrder": ["title", "body"]}},
+            "collections": [{"slug":"blog", "sections":["hero"],
+                "defaults":[{"name":"hero", "data":{"title":"Example"}}]}]
+        });
+        let compiled = serde_json::from_value::<Schema>(raw.clone())
+            .unwrap()
+            .compile()
+            .unwrap();
+        let exported = serde_json::to_value(compiled.schema()).unwrap();
+        assert_eq!(exported["sections"], raw["sections"]);
+        assert_eq!(
+            exported["collections"][0]["defaults"],
+            raw["collections"][0]["defaults"]
+        );
+        raw["collections"][0]["defaults"][0]["name"] = json!("unknown");
+        assert!(
+            serde_json::from_value::<Schema>(raw)
+                .unwrap()
+                .compile()
+                .is_err()
         );
     }
 
