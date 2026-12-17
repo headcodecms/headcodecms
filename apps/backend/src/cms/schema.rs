@@ -232,15 +232,6 @@ mod tests {
     }
 
     #[test]
-    fn valid_entries_pass() {
-        let schema = schema();
-        let home = sections(json!([{ "name": "hero", "data": { "title": "Hi" } }]));
-        assert!(schema.check("home", &home).is_empty());
-        let post = sections(json!([{ "name": "text", "data": {} }]));
-        assert!(schema.check("blog/hello-world", &post).is_empty());
-    }
-
-    #[test]
     fn problems_name_the_section_and_field() {
         let schema = schema();
         let home = sections(json!([

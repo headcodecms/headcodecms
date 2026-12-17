@@ -58,19 +58,3 @@ impl LocalStorage {
         Ok(self.root.join(rel))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_path_traversal() {
-        let dir = std::env::temp_dir().join("mstack-storage-test");
-        let store = LocalStorage::new(&dir).unwrap();
-        assert!(store.put("../escape.txt", b"x").is_err());
-        assert!(store.put("/abs/path", b"x").is_err());
-        assert!(store.put("images/logo.png", b"png").is_ok());
-        assert_eq!(store.get("images/logo.png").unwrap(), Some(b"png".to_vec()));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}

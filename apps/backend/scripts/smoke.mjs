@@ -344,7 +344,7 @@ try {
       headers: {
         authorization: `Bearer ${admin.token}`,
         "content-type": "image/png",
-        "x-media-alt": "Smoke pixel",
+        "x-media-alt": encodeURIComponent("Über die Straße"),
         "x-media-width": "1",
         "x-media-height": "1",
       },
@@ -352,6 +352,7 @@ try {
     }).then((r) => r.json()),
   );
   check(uploaded.id && uploaded.src?.includes("/media/"), "binary media uploaded");
+  check(uploaded.alt === "Über die Straße", "UTF-8 alt text survives upload");
   const mediaRes = await fetch(uploaded.src);
   check(
     mediaRes.status === 200 &&
@@ -480,6 +481,13 @@ try {
   const team = await call(admin.token, "members_list");
   const admins = team.members?.filter((m) => m.role === "admin");
   if (admins?.length === 1) {
+    check(
+      refused(
+        await call(admin.token, "member_role", { iss: admin.iss, sub: admin.sub, role: "editor" }),
+        "At least one admin is required",
+      ),
+      "last admin cannot be demoted",
+    );
     check(
       refused(
         await call(admin.token, "member_revoke", {

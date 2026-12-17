@@ -363,13 +363,4 @@ mod tests {
         assert!(!matches_magic_bytes("image/png", html));
         assert!(!matches_magic_bytes("image/jpeg", html));
     }
-
-    #[test]
-    fn percent_decodes_utf8_alt_text() {
-        assert_eq!(
-            percent_decode("%C3%9Cber-uns-Stra%C3%9Fe%202026"),
-            "Über-uns-Straße 2026"
-        );
-        assert_eq!(percent_decode("plain-name"), "plain-name");
-    }
 }

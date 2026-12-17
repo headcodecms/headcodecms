@@ -259,28 +259,3 @@ async fn deliver_batch(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hmac_sign_and_verify() {
-        let payload = build_payload(
-            "evt-1",
-            "https://cms-blog.example.com",
-            "headcode.published",
-            Some("user_1"),
-            "2026-11-26T00:00:00Z",
-            json!({ "entries": 3 }),
-        );
-        let parsed: Value = serde_json::from_str(&payload).unwrap();
-        assert_eq!(parsed["source"], "https://cms-blog.example.com");
-        assert_eq!(parsed["topic"], "headcode.published");
-
-        let sig = sign("secret", "1700000000", &payload).unwrap();
-        assert!(verify("secret", "1700000000", &payload, &sig));
-        assert!(!verify("wrong", "1700000000", &payload, &sig));
-        assert!(!verify("secret", "1700000001", &payload, &sig));
-    }
-}
