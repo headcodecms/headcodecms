@@ -1,16 +1,16 @@
-# base
+# Headcode base site
 
-The first Headcode site, ported from version 2 (`apps/local` at tag `2.1.0`). The public site and the draft preview run in Next.js. The Rust service hosts the editor.
+This Next.js app renders the published site and draft previews. The Rust CMS hosts the editor and stores content and media. Follow the [local setup](../../README.md#run-it-locally) to initialize Auth, the CMS and the site.
 
-- `headcode/sections.ts`: the sections, written with the Zod field helpers in `headcode/fields.ts`.
-- `headcode/config.ts`: globals (single entries such as `home`) and collections (`blog`, `pages`) with their sections and default content (`headcode/defaults.ts`).
-- `pnpm schema`: writes `headcode.schema.json` (for the MCP tool `schema_push`, or `headcode schema` locally) and `headcode.seed.json` (default entries for `headcode seed`).
-- `app/(site)/_lib/headcode.ts`: reads live content from the single-tenant backend (`HEADCODE_URL`, default `http://localhost:3080`) with `'use cache'`, so live pages are prerendered (the build needs the backend) and stay cached until a publish expires the `headcode` tag.
-- `/api/revalidate`: the backend calls it after publish and rollback, signed with `HEADCODE_REVALIDATE_SECRET` (`x-mstack-signature` / `x-mstack-timestamp`, HMAC-SHA256 over timestamp and body); it expires the `headcode` tag.
-- `/preview/<token>/...`: the draft for everyone with the site's preview link (from the admin's Publish page), read per request, with a banner, `noindex` and `Referrer-Policy: same-origin`.
-- `/admin` redirects to `<HEADCODE_URL>/admin`, including entry paths and invitations. The CMS handles OAuth, editing and uploads. Set `SITE_URL` on the CMS to the public site origin and configure the signed revalidation hook.
-- When you change sections, run `pnpm schema` and push the generated schema to the CMS. The editor reads field order, controls and templates from `schema_get`.
+## Development
 
-```bash
-pnpm dev        # http://localhost:3082
-```
+- Run `pnpm dev` here to start just the site on [localhost:3082](http://localhost:3082). Set `HEADCODE_URL` to the CMS origin. It defaults to `http://localhost:3080`. The build needs a running CMS to prerender live pages.
+- Define sections in [sections.ts](headcode/sections.ts) using [fields.ts](headcode/fields.ts). [config.ts](headcode/config.ts) groups sections into single entries and collections. [defaults.ts](headcode/defaults.ts) supplies initial content.
+- Run `pnpm schema` after changing the content model. Send `headcode.schema.json` to the CMS with `schema_push` or use the local `headcode schema` command. Use `headcode.seed.json` only for a new site.
+
+## Editing and publishing
+
+- `/admin` redirects to the CMS and preserves entry paths and invitation parameters. Set `SITE_URL` on the CMS to the public site origin.
+- `/preview/<token>/...` reads drafts on each request. Anyone with the link can see the draft. Keep preview links private.
+- [Live reads](app/(site)/_lib/headcode.ts) use `use cache` and the `headcode` tag. Configure the CMS to call [`/api/revalidate`](app/api/revalidate/route.ts) after publishing, rollback or other live changes. Both sides need the same `HEADCODE_REVALIDATE_SECRET`.
+- The hook checks `x-mstack-timestamp` in Unix seconds and `x-mstack-signature` as `sha256=<hex>` using HMAC-SHA256 over `<timestamp>.<raw body>`. A missing secret, invalid signature or clock difference over five minutes returns HTTP 401. A valid request expires the cache tag and returns HTTP 204.
