@@ -1,6 +1,8 @@
 # Headcode base site
 
-This Next.js app renders the published site and draft previews. The Rust CMS hosts the editor and stores content and media. Follow the [local setup](../../README.md#run-it-locally) to initialize Auth, the CMS and the site.
+This Next.js site defines the content schema and renders pages. It reads cached content from `/live` and fetches `/draft` per preview request. Editing, permissions and uploads stay in the Rust CMS, so the site can deploy independently.
+
+Follow the [local setup](../../README.md#run-it-locally) to start Auth, the CMS and the site.
 
 ## Development
 

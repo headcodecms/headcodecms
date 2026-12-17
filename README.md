@@ -1,6 +1,9 @@
 # Headcode CMS
 
-Headcode CMS serves one site per backend. People edit in the web UI and agents use MCP. Both work with the same drafts, media and publishing tools. Content changes can go live without rebuilding the website.
+Headcode CMS serves one site per backend. People and agents share the same drafts, media and publishing tools.
+
+- **The site owns the content model.** Next.js defines sections and renders pages. A signed hook refreshes the cache after publishing.
+- **The CMS owns the content.** One Rust service hosts MCP and the editor. It stores entries in Turso and media on the same volume. Each site enforces its own membership.
 
 [Website and docs](https://headcodecms.com) · [mstack](https://github.com/markustripp/mstack) · [mstack Hub](https://github.com/markustripp/mstack-hub)
 
