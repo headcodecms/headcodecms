@@ -378,8 +378,7 @@ impl Cms {
                             caller.sub.as_str(),
                         ),
                     )
-                    .await
-                    .map_err(internal)?;
+                    .await?;
                     if params.version == Version::Live {
                         return self.queue_refresh(&conn, "headcode.live.updated", &caller.sub, json!({ "slug": params.slug })).await.map(Some);
                     }
@@ -423,14 +422,14 @@ impl Cms {
                             "DELETE FROM entries WHERE version = ?1 AND slug = ?2",
                             (params.version.as_str(), params.slug.as_str()),
                         )
-                        .await
-                        .map_err(internal)?;
+                        .await?;
                     if deleted == 0 {
                         return Err(refused(format!(
                             "No entry {} in {}.",
                             params.slug,
                             params.version.as_str()
-                        )));
+                        ))
+                        .into());
                     }
                     if params.version == Version::Live {
                         return self
@@ -476,10 +475,9 @@ impl Cms {
 
                 let (entries, snapshot, event_id) = db::transaction(&conn, internal, || async {
                     let draft = fetch_version_entries(&conn, "draft")
-                        .await
-                        .map_err(internal)?;
+                        .await?;
                     if draft.is_empty() {
-                        return Err(refused("The draft is empty; there is nothing to publish."));
+                        return Err(refused("The draft is empty; there is nothing to publish.").into());
                     }
                     let invalid_entries = invalid(
                         &schema,
@@ -496,27 +494,24 @@ impl Cms {
                         return Err(refused(format!(
                             "Not published; these draft entries do not match the schema:\n{}",
                             lines.join("\n")
-                        )));
+                        )).into());
                     }
 
                     let count = draft.len();
                     let snapshot = take_live(&conn, "publish", &caller.sub)
-                        .await
-                        .map_err(internal)?;
+                        .await?;
                     conn.execute(
                         "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
                          SELECT 'live', slug, sections, updated_at, updated_by FROM entries WHERE version = 'draft'",
                         (),
                     )
-                    .await
-                    .map_err(internal)?;
+                    .await?;
 
                     let slugs: Vec<&str> = draft.iter().map(|e| e.slug.as_str()).collect();
                     let event_data = json!({ "entries": count, "snapshot": snapshot, "slugs": slugs });
                     let event_id = self.queue_refresh(&conn, "headcode.published", &caller.sub, event_data.clone()).await?;
                     members::audit(&conn, &caller.sub, "publish", event_data)
-                        .await
-                        .map_err(internal)?;
+                        .await?;
                     Ok((count, snapshot, event_id))
                 })
                 .await?;
@@ -597,23 +592,18 @@ impl Cms {
                             "SELECT entries FROM snapshots WHERE id = ?1",
                             [params.snapshot],
                         )
-                        .await
-                        .map_err(internal)?;
-                    let Some(row) = rows.next().await.map_err(internal)? else {
-                        return Err(refused(format!("No snapshot {}.", params.snapshot)));
+                        .await?;
+                    let Some(row) = rows.next().await? else {
+                        return Err(refused(format!("No snapshot {}.", params.snapshot)).into());
                     };
-                    let entries_json: String = row.get(0).map_err(internal)?;
+                    let entries_json: String = row.get(0)?;
                     drop(rows);
 
-                    let restored_entries: Vec<Entry> =
-                        serde_json::from_str(&entries_json).map_err(internal)?;
-                    let snapshot = take_live(&conn, "rollback", &caller.sub)
-                        .await
-                        .map_err(internal)?;
+                    let restored_entries: Vec<Entry> = serde_json::from_str(&entries_json)?;
+                    let snapshot = take_live(&conn, "rollback", &caller.sub).await?;
 
                     for entry in &restored_entries {
-                        let sections_str =
-                            serde_json::to_string(&entry.sections).map_err(internal)?;
+                        let sections_str = serde_json::to_string(&entry.sections)?;
                         conn.execute(
                             "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
                              VALUES ('live', ?1, ?2, ?3, ?4)",
@@ -624,8 +614,7 @@ impl Cms {
                                 entry.updated_by.as_str(),
                             ),
                         )
-                        .await
-                        .map_err(internal)?;
+                        .await?;
                     }
 
                     let count = restored_entries.len();
@@ -639,9 +628,7 @@ impl Cms {
                             event_data.clone(),
                         )
                         .await?;
-                    members::audit(&conn, &caller.sub, "rollback", event_data)
-                        .await
-                        .map_err(internal)?;
+                    members::audit(&conn, &caller.sub, "rollback", event_data).await?;
                     Ok((count, snapshot, event_id))
                 })
                 .await?;
@@ -705,24 +692,21 @@ impl Cms {
 
                 let entries = db::transaction(&conn, internal, || async {
                     conn.execute("DELETE FROM entries WHERE version = 'draft'", ())
-                        .await
-                        .map_err(internal)?;
+                        .await?;
                     let copied = conn
                         .execute(
                             "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
                              SELECT 'draft', slug, sections, updated_at, updated_by FROM entries WHERE version = 'live'",
                             (),
                         )
-                        .await
-                        .map_err(internal)? as usize;
+                        .await? as usize;
                     members::audit(
                         &conn,
                         &caller.sub,
                         "draft_reset",
                         json!({ "entries": copied }),
                     )
-                    .await
-                    .map_err(internal)?;
+                    .await?;
                     Ok(copied)
                 })
                 .await?;
@@ -796,11 +780,8 @@ impl Cms {
                         "UPDATE settings SET preview_token = ?1 WHERE id = 1",
                         [fresh.as_str()],
                     )
-                    .await
-                    .map_err(internal)?;
-                    members::audit(&conn, &caller.sub, "preview_rotate", json!({}))
-                        .await
-                        .map_err(internal)
+                    .await?;
+                    members::audit(&conn, &caller.sub, "preview_rotate", json!({})).await
                 })
                 .await?;
 
@@ -998,7 +979,6 @@ impl Cms {
                         &caller.sub,
                     )
                     .await
-                    .map_err(internal)
                 })
                 .await?;
                 Ok(Json(InviteCreated { invite, token }))
@@ -1027,9 +1007,10 @@ impl Cms {
             let conn = self.db.connect().map_err(internal)?;
             let redeemed = db::transaction(&conn, internal, || async {
                 members::redeem_invite(&conn, caller, &params.token)
-                    .await
-                    .map_err(internal)?
-                    .ok_or_else(|| refused("Invalid, expired, or already used invite token."))
+                    .await?
+                    .ok_or_else(|| {
+                        refused("Invalid, expired, or already used invite token.").into()
+                    })
             })
             .await?;
             if redeemed.role == Role::Admin {
@@ -1097,10 +1078,10 @@ impl Cms {
                             params.role,
                             &caller.sub,
                         )
-                        .await
-                        .map_err(internal)?,
+                        .await?,
                         &params.sub,
-                    )
+                    )?;
+                    Ok(())
                 })
                 .await?;
                 Ok(Json(load_team(&conn).await?))
@@ -1130,10 +1111,10 @@ impl Cms {
                     recheck_admin(&conn, caller).await?;
                     check_member_update(
                         members::revoke_member(&conn, &params.iss, &params.sub, &caller.sub)
-                            .await
-                            .map_err(internal)?,
+                            .await?,
                         &params.sub,
-                    )
+                    )?;
+                    Ok(())
                 })
                 .await?;
                 Ok(Json(load_team(&conn).await?))
@@ -1191,16 +1172,13 @@ impl Cms {
         topic: &str,
         actor: &str,
         data: Value,
-    ) -> Result<String, ErrorData> {
-        let event = events::emit(conn, &self.base_url, topic, Some(actor), data)
-            .await
-            .map_err(internal)?;
+    ) -> anyhow::Result<String> {
+        let event = events::emit(conn, &self.base_url, topic, Some(actor), data).await?;
         conn.execute(
             "UPDATE settings SET pending_revalidation = ?1 WHERE id = 1",
             [event.id.as_str()],
         )
-        .await
-        .map_err(internal)?;
+        .await?;
         Ok(event.id)
     }
 

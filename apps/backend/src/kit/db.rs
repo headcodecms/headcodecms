@@ -94,50 +94,54 @@ pub struct BackupSnapshot {
     pub pruned: usize,
 }
 
-fn is_retryable(err: &turso::Error) -> bool {
-    let msg = err.to_string().to_ascii_lowercase();
-    msg.contains("conflict") || msg.contains("busy") || msg.contains("locked")
+fn is_retryable(err: &anyhow::Error) -> bool {
+    match err.downcast_ref::<turso::Error>() {
+        Some(turso::Error::Busy(_) | turso::Error::BusySnapshot(_)) => true,
+        // Turso 0.9 exposes MVCC write conflicts as a generic engine error.
+        Some(turso::Error::Error(message)) => message == "Write-write conflict",
+        _ => false,
+    }
 }
 
-/// Runs `work` inside a `BEGIN CONCURRENT` transaction, committing on `Ok` and rolling back on `Err`.
-/// Retries automatically with short backoff when Turso MVCC reports a transient write conflict or busy state.
+/// Retry the whole transaction on contention. Keep external effects outside
+/// `work` and preserve database errors with `?` until the retry decision.
 #[allow(dead_code)]
 pub async fn transaction<T, E, F, Fut>(
     conn: &Connection,
-    map_db: impl Fn(turso::Error) -> E,
+    map_db: impl Fn(anyhow::Error) -> E,
     mut work: F,
 ) -> Result<T, E>
 where
+    E: std::fmt::Debug + std::fmt::Display + Send + Sync + 'static,
     F: FnMut() -> Fut,
-    Fut: Future<Output = Result<T, E>>,
+    Fut: Future<Output = Result<T>>,
 {
     for attempt in 0..TX_MAX_ATTEMPTS {
-        if let Err(err) = conn.execute("BEGIN CONCURRENT", ()).await {
-            if is_retryable(&err) && attempt + 1 < TX_MAX_ATTEMPTS {
-                tokio::time::sleep(backoff(attempt)).await;
-                continue;
-            }
-            return Err(map_db(err));
-        }
-
-        match work().await {
-            Ok(value) => match conn.execute("COMMIT", ()).await {
-                Ok(_) => return Ok(value),
-                Err(err) => {
-                    let _ = conn.execute("ROLLBACK", ()).await;
-                    if is_retryable(&err) && attempt + 1 < TX_MAX_ATTEMPTS {
-                        tracing::debug!(attempt = attempt + 1, %err, "retrying MVCC write conflict");
-                        tokio::time::sleep(backoff(attempt)).await;
-                        continue;
-                    }
-                    return Err(map_db(err));
+        let err = match conn.execute("BEGIN CONCURRENT", ()).await {
+            Err(err) => err.into(),
+            Ok(_) => {
+                let err = match work().await {
+                    Ok(value) => match conn.execute("COMMIT", ()).await {
+                        Ok(_) => return Ok(value),
+                        Err(err) => err.into(),
+                    },
+                    Err(err) => err,
+                };
+                if !conn.is_autocommit().unwrap_or(false)
+                    && let Err(rollback) = conn.execute("ROLLBACK", ()).await
+                {
+                    tracing::warn!(%rollback, "rollback failed, skipping retry");
+                    return Err(err.downcast::<E>().unwrap_or_else(map_db));
                 }
-            },
-            Err(err) => {
-                let _ = conn.execute("ROLLBACK", ()).await;
-                return Err(err);
+                err
             }
+        };
+        if !is_retryable(&err) || attempt + 1 == TX_MAX_ATTEMPTS {
+            // Return domain errors (e.g. MCP authorization failures) unchanged.
+            return Err(err.downcast::<E>().unwrap_or_else(map_db));
         }
+        tracing::debug!(attempt = attempt + 1, %err, "retrying transaction");
+        tokio::time::sleep(backoff(attempt)).await;
     }
     unreachable!("TX_MAX_ATTEMPTS >= 1")
 }
@@ -165,7 +169,9 @@ impl Db {
     }
 
     pub fn connect(&self) -> Result<Connection> {
-        Ok(self.inner.connect()?)
+        let conn = self.inner.connect()?;
+        conn.busy_timeout(Duration::from_millis(250))?;
+        Ok(conn)
     }
 
     /// Runs ordered SQL migrations tracked via `PRAGMA user_version`.
