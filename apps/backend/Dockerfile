@@ -15,7 +15,8 @@ RUN cargo build --locked --release --bin headcode
 FROM debian:bookworm-slim
 LABEL org.opencontainers.image.source="https://github.com/headcodecms/headcodecms"
 LABEL org.opencontainers.image.licenses="MIT"
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin headcode \
   && mkdir -p /app /data \
