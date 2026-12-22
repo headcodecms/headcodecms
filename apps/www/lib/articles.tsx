@@ -70,7 +70,7 @@ export const tags: Tag[] = [
     name: 'mstack & Rust',
     label: 'mstack',
     description:
-      'Single-tenant Rust MCP backends, embedded Turso, copy-own-adapt modules, and Uncloud operations.',
+      'Single-tenant Rust MCP backends, database choices, copy-own-adapt modules, and Uncloud operations.',
     theme: 'theme-blue',
   },
   {

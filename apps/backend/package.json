@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "cargo run -- serve",
     "build": "cargo build --release",
-    "migrate": "cargo run -- migrate",
+    "migrate": "cargo run -- --migrate",
     "lint": "cargo clippy --all-targets -- -D warnings",
     "typecheck": "cargo check",
     "test": "cargo test",

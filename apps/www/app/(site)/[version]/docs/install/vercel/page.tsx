@@ -8,7 +8,7 @@ import { mstackRepoUrl, readmeUrl } from "@/lib/docs"
 export const metadata: Metadata = {
   title: "Uncloud & Vercel · Headcode CMS",
   description:
-    "Deploy the single-tenant Headcode Rust backend on a €4 ARM64 server with Uncloud and the Next.js site on Vercel.",
+    "Deploy the single-tenant Headcode Rust backend on an ARM64 server with Uncloud and the Next.js site on Vercel.",
 }
 
 const prompt = `Use skills/headcode-init/SKILL.md from github.com/headcodecms/headcodecms.
@@ -26,14 +26,14 @@ export default function Page() {
           Uncloud <em>&amp;</em> Vercel
         </>
       }
-      lead="Our recommended production split: your single-tenant Rust backend and embedded Turso on a small ARM64 server with Uncloud, and your cached Next.js frontend globally on Vercel."
+      lead="Our recommended production split: your single-tenant Rust backend and PostgreSQL on a small ARM64 server with Uncloud, and your cached Next.js frontend globally on Vercel."
     >
       <h2>What runs where</h2>
       <ul>
         <li>
-          <strong>Backend on Uncloud (<code>cms.mywebsite.com</code>)</strong>: one Rust container (~8 MB RAM) with a
-          persistent <code>/data</code> volume for embedded Turso and <code>/media</code>. Uncloud handles Caddy HTTPS
-          and the WireGuard mesh in ~70 MiB RAM.
+          <strong>Backend on Uncloud (<code>cms.mywebsite.com</code>)</strong>: one Rust container with a
+          PostgreSQL connection and a persistent volume for <code>/data/media</code>. Uncloud handles HTTPS
+          and private networking.
         </li>
         <li>
           <strong>Shared Auth (<code>auth.mywebsite.com</code>)</strong>: Better Auth OAuth 2.1 (from{" "}
@@ -68,6 +68,10 @@ export default function Page() {
           Runs <code>uc ls</code> to detect whether an <code>auth</code> service already exists on the cluster
         </li>
         <li>
+          Configures PostgreSQL for the CMS and, for new installations, Auth. Runs each migration with
+          the corresponding deployment role.
+        </li>
+        <li>
           Deploys <code>headcode</code> (and <code>auth</code> if needed) via <code>uc deploy -f compose.yaml</code>
         </li>
         <li>
@@ -79,15 +83,18 @@ export default function Page() {
         </li>
         <li>Sets <code>SITE_URL</code> on the CMS and pushes the generated schema. Only new sites need seed content.</li>
         <li>
+          Configures PostgreSQL for the CMS and, for new installations, Auth. Runs each migration with
+          the corresponding deployment role.
+        </li>
+        <li>
           Deploys <code>apps/base</code> to Vercel and runs <code>node apps/backend/scripts/smoke.mjs</code> against{" "}
           <code>/mcp</code>
         </li>
       </ol>
 
-      <Note title="Why not a managed Postgres cluster?">
-        With embedded Turso compiled into the Rust binary, every site gets its own isolated <code>.db</code> file with
-        zero network hop. One €4 ARM64 server comfortably hosts dozens of Headcode sites and internal{" "}
-        <code>mstack</code> MCP services side by side.
+      <Note title="Keep database access on the backend">
+        Use a separate PostgreSQL schema and login for each site. Next.js only needs the CMS URL and the shared
+        revalidation secret. Keep <code>DATABASE_URL</code> off the frontend.
       </Note>
 
       <h2>Done</h2>

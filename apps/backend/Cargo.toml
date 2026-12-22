@@ -22,7 +22,7 @@ sha2 = "0.11.1"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-turso = { version = "0.9.0-pre.6", default-features = false }
+sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "derive", "json", "migrate"] }
 uuid = { version = "1.29.2", features = ["v4", "v7", "serde"] }
 
 [lints.clippy]

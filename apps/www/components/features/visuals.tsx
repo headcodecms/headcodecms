@@ -180,7 +180,7 @@ export function SpeedVisual() {
 export function OwnershipVisual() {
   const accounts = [
     { name: "GitHub", what: "Your code & schema" },
-    { name: "Uncloud (ARM64)", what: "Rust backend + Turso .db" },
+    { name: "Uncloud (ARM64)", what: "Rust backend + PostgreSQL" },
     { name: "Better Auth", what: "Shared OAuth 2.1 login" },
     { name: "Next.js", what: "Self-hosted or Vercel" },
   ]

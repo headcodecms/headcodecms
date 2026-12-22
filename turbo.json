@@ -12,9 +12,18 @@
     "lint": {},
     "typecheck": {},
     "test": {},
+    "backend#test": {
+      "passThroughEnv": ["TEST_DATABASE_URL"],
+      "cache": false
+    },
     "dev": {
+      "passThroughEnv": ["HEADCODE_*", "SITE_URL"],
+      "cache": false,
+      "persistent": true
+    },
+    "backend#dev": {
       "passThroughEnv": [
-        "AUTH_ISSUER", "AUTH_ISSUERS", "HEADCODE_*", "MSTACK_*", "SITE_URL"
+        "DATABASE_URL", "AUTH_ISSUER", "AUTH_ISSUERS", "HEADCODE_*", "MSTACK_*", "SITE_URL"
       ],
       "cache": false,
       "persistent": true

@@ -33,7 +33,7 @@ export const generateMetadata = async (): Promise<Metadata> => {
       title: meta?.title ?? 'Headcode CMS — Agentic Web CMS built on mstack',
       description:
         meta?.description ??
-        'Open-source Rust MCP CMS with embedded Turso, OAuth 2.1, and a plain Next.js frontend.',
+        'Open-source Rust MCP CMS with PostgreSQL, OAuth 2.1, and a plain Next.js frontend.',
       path: '/',
     }),
     robots: version === 'live' ? undefined : { index: false, follow: false },

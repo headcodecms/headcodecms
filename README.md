@@ -3,7 +3,7 @@
 Headcode CMS serves one site per backend. People and agents share the same drafts, media and publishing tools.
 
 - **The site owns the content model.** Next.js defines sections and renders pages. A signed hook refreshes the cache after publishing.
-- **The CMS owns the content.** One Rust service hosts MCP and the editor. It stores entries in Turso and media on the same volume. Each site enforces its own membership.
+- **The CMS owns the content.** One Rust service hosts MCP and the editor. It stores entries in PostgreSQL (dedicated schema and role) and media on `/data`. Each site enforces its own membership.
 
 [Website and docs](https://headcodecms.com) · [mstack](https://github.com/markustripp/mstack) · [mstack Hub](https://github.com/markustripp/mstack-hub)
 
@@ -13,14 +13,16 @@ Version 4 is on `main`. Earlier releases are on [v3](https://github.com/headcode
 
 | Component | What it is |
 | --- | --- |
-| [`apps/backend`](apps/backend) | Rust MCP server with Axum, `rmcp 3.11.0`, embedded `turso 0.9.0-pre.6`, local media storage and a transactional event outbox. |
+| [`apps/backend`](apps/backend) | Rust MCP server with Axum, `rmcp 3.11.0`, `sqlx 0.9` on PostgreSQL 19, local `/data` media storage and a transactional event outbox. |
 | [`apps/backend/web`](apps/backend/web) | The existing React and shadcn/ui editor, built with Vite and served by Rust at `/admin` in the same container. Content, Images, Publish and Team use the signed-in member's MCP tools. |
 | [`apps/base`](apps/base) and [`apps/www`](apps/www) | Next.js sites own the Zod definitions, components, live rendering, draft preview, image optimization and cache invalidation. Old `/admin` links redirect to the CMS with their path and query intact. |
 | Auth (`mstack/services/auth`) | Shared Better Auth service, once per cluster or through `compose.yaml --profile with-auth`. |
 
 ## Who can edit
 
-Auth handles sign-in. Each CMS checks its own membership list using the verified token issuer and subject (`iss`, `sub`). A Hub role alone does not grant CMS access. Use `invite_create` and `invite_redeem` for one-time invitations. With the CMS stopped, an operator can also run `headcode member add <iss> <sub> admin` against the instance's data directory after verifying both identifiers.
+Auth handles sign-in. Each CMS checks its own membership list using the verified token issuer and subject (`iss`, `sub`). A Hub role alone does not grant CMS access. Use `invite_create` and `invite_redeem` for one-time invitations. An operator can also run `headcode member add <iss> <sub> admin` with `DATABASE_URL` after verifying both identifiers.
+
+Use separate URLs for each service. Run migrations with the deployment login before startup (`node server.mjs --migrate` for Auth and `cargo run -- --migrate` for Rust). Switch to the runtime login for normal use. In a disposable local database only, `MSTACK_ALLOW_DDL=1` permits running with a schema owner after migration.
 
 ## Upgrading an existing site
 
@@ -38,9 +40,9 @@ pnpm install
 pnpm --dir apps/backend/web build
 ```
 
-Start the shared mstack auth service separately on `http://localhost:3081` with `http://localhost:3080/mcp` in `MCP_RESOURCES`. The Rust service reads `web/dist` by default.
+Start a local PostgreSQL 19 container in Docker and set `DATABASE_URL` for both Auth (`pg`) and the CMS backend. Start the shared mstack auth service separately on `http://localhost:3081` with `http://localhost:3080/mcp` in `MCP_RESOURCES`. The Rust service reads `web/dist` by default. Before first use, run `headcode --migrate` using the deployment role first.
 
-For a new local installation, initialize the database before starting the service. Run these commands from the repository root.
+For a new local installation, initialize the database before starting the service. Run these commands from the repository root with `DATABASE_URL` set.
 
 ```bash
 pnpm --dir apps/base schema                 # writes headcode.schema.json and headcode.seed.json
@@ -60,9 +62,9 @@ cd ../..
 pnpm dev  # CMS :3080, editor watch build, base :3082, www :3083
 ```
 
-Publishing, rolling back, updating live content and deleting live content trigger a signed site refresh. A failed refresh remains pending in Turso across restarts. The worker retries every 30 seconds. Each site has one cache tag, so a newer change replaces the pending refresh. General event subscribers use a separate delivery queue. Draft-only edits leave the live cache alone.
+Publishing, rolling back, updating live content and deleting live content trigger a signed site refresh. A failed refresh remains pending in PostgreSQL across restarts. The worker retries every 30 seconds. Each site has one cache tag, so a newer change replaces the pending refresh. General event subscribers use a separate delivery queue. Draft-only edits leave the live cache alone.
 
-Keep snapshots in a separate directory per instance. Back up the media directory alongside the database. Test a restore into an empty data directory before replacing a running instance.
+Back up PostgreSQL with `mstack/infra/postgres/backup.sh` and back up the `/data` media directory alongside it. Test a restore into a disposable database before replacing a running instance.
 
 ## Check an installation
 

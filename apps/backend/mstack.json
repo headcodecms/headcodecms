@@ -3,10 +3,10 @@
   "source": "markustripp/mstack",
   "version": "0.2.0",
   "modules": {
-    "core": "0.3.2",
+    "core": "0.3.3",
     "auth": "0.2.0",
-    "db-turso": "0.3.0",
-    "events": "0.1.0",
-    "members": "0.1.0"
+    "db-postgres": "0.1.0",
+    "events": "0.2.0",
+    "members": "0.2.0"
   }
 }

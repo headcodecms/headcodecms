@@ -230,7 +230,7 @@ function AdminWindow() {
           <div className="flex flex-col gap-1.5">
             <span className="text-xs text-muted-foreground">Lead</span>
             <span className="truncate rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
-              Single-tenant Rust MCP CMS built on mstack with embedded Turso…
+              Single-tenant Rust MCP CMS built on mstack with PostgreSQL…
             </span>
           </div>
 
@@ -241,7 +241,7 @@ function AdminWindow() {
                 'Hero',
                 'Built with',
                 'Schema as code',
-                '23 MCP tools',
+                '22 MCP tools',
                 'OAuth 2.1 auth',
               ].map((s) => (
                 <li key={s} className="flex items-center gap-2.5 px-3 py-2">
@@ -334,7 +334,7 @@ function Site({ way }: { way: 'claude' | 'admin' }) {
             </span>
             <span className="flex gap-3 text-[10px] font-medium text-muted-foreground">
               <span>Rust</span>
-              <span>Turso</span>
+              <span>PostgreSQL</span>
               <span>MCP</span>
               <span>Next.js</span>
               <span>Vercel</span>

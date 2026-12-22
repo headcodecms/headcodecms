@@ -22,7 +22,7 @@ export const defaultHomeMeta = {
   data: {
     title: 'Headcode CMS · Rust MCP CMS built on mstack',
     description:
-      'Open-source, EU-compliant Rust MCP CMS built on mstack with embedded Turso, rmcp (Skills over MCP), OAuth 2.1 via Better Auth, and a plain Next.js frontend.',
+      'Open-source, EU-compliant Rust MCP CMS built on mstack with PostgreSQL, rmcp (Skills over MCP), OAuth 2.1 via Better Auth, and a plain Next.js frontend.',
   },
 }
 
@@ -78,7 +78,7 @@ export const defaultFeatureRows = [
       visual: 'rust',
       tagline: 'Built in Rust',
       title: 'A small core, *written in Rust*.',
-      text: `Under the hood, Headcode runs as one Rust binary built on [mstack](${mstackRepoUrl}) and [rmcp](${rmcpRepoUrl}) (the official Rust SDK for MCP, including Skills over MCP), with embedded Turso and OAuth 2.1 via Better Auth. It boots in ~14 ms in ~8 MB of RAM and validates every write against your schema.`,
+      text: `Under the hood, Headcode runs as one Rust binary built on [mstack](${mstackRepoUrl}) and [rmcp](${rmcpRepoUrl}) (the official Rust SDK for MCP, including Skills over MCP), with PostgreSQL and OAuth 2.1 via Better Auth. It validates every write against your schema.`,
       cta: {
         title: 'Why I built mstack',
         url: '/articles/why-mstack-is-single-tenant-rust',
@@ -96,7 +96,7 @@ export const defaultFeatureRows = [
       visual: 'eu',
       tagline: 'EU-compliant & self-hosted',
       title: 'GDPR-ready by design. *Your* servers.',
-      text: 'Every component is free and permissively open source (MIT and Apache 2.0). Backends store no personal data (no emails or user profiles), isolate each site or service in its own Rust container and Turso file, and run on German Hetzner servers (~€6 a month) or your own on-premises hardware, with no US SaaS lock-in and no per-seat fees.',
+      text: 'Each site has its own Rust container, PostgreSQL schema and login. The CMS identifies members by issuer and ID. Better Auth handles sign-in. Run both services on your own hardware or with a European host.',
       cta: {
         title: 'Why it fits European companies',
         url: '/articles/eu-gdpr-compliant-headcode-mstack',
@@ -112,7 +112,7 @@ export const defaultCtaBand = {
   data: {
     title: 'A *real* CMS on a Rust MCP core.',
     description:
-      'One Rust binary with embedded Turso, a plain Next.js site, and an MCP server your agents already know how to use.',
+      'One Rust binary with PostgreSQL, a plain Next.js site, and an MCP server your agents already know how to use.',
     primaryButton: {
       title: 'Get started',
       url: '/docs',
@@ -137,11 +137,11 @@ export const defaultLlmsTxt = {
   data: {
     content: `# Headcode CMS
 
-> Headcode CMS is an open-source, EU-compliant, single-tenant Rust MCP content platform built on mstack (embedded Turso, rmcp with Skills over MCP, Better Auth OAuth 2.1, no personal data stored in backends) paired with a plain Next.js frontend.
+> Headcode CMS is an open-source, EU-compliant, single-tenant Rust MCP content platform built on mstack (PostgreSQL, rmcp with Skills over MCP, Better Auth OAuth 2.1, no personal data stored in backends) paired with a plain Next.js frontend.
 
 ## Summary
 
-Headcode CMS lets agents draft structured content over MCP (23 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.
+Headcode CMS lets agents draft structured content over MCP (22 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.
 
 ## Public Read-Only Demo
 
@@ -362,7 +362,7 @@ Even if you do not want to connect an assistant right now, here are four concret
       "name": "logos",
       "data": {
         "eyebrow": "Built with",
-        "items": ["Rust", "Turso", "MCP", "Next.js", "Vercel", "shadcn/ui"]
+        "items": ["Rust", "PostgreSQL", "MCP", "Next.js", "Vercel", "shadcn/ui"]
       }
     }
     // ...5 image-text feature rows + 1 rich text section
@@ -419,7 +419,7 @@ Every Headcode site compiles its TypeScript Zod definitions (\`headcode/sections
 **Prompt:** *"Delete the pricing page in Headcode."*  
 **Tool call:** \`entry_delete({ "slug": "pricing", "version": "draft" })\`
 
-Go ahead and try it. Your signed-in account has no member role on the demo, so your agent inherits the exact same read-only boundary. The Rust backend rejects the call before touching Turso:`,
+Go ahead and try it. Your signed-in account has no member role on the demo, so your agent inherits the exact same read-only boundary. The Rust backend rejects the request before changing any content:`,
       },
     },
     {
@@ -457,12 +457,12 @@ const installHeadcodeArticle = {
       data: {
         title: 'Install Headcode CMS in five minutes',
         description:
-          'Run the single-tenant Rust MCP backend with embedded Turso and the plain Next.js starter locally, connect your AI over OAuth 2.1, and deploy to Uncloud + Vercel.',
+          'Run the single-tenant Rust MCP backend with PostgreSQL and the plain Next.js starter locally, connect your AI over OAuth 2.1, and deploy to Uncloud + Vercel.',
         headline: 'Install Headcode in *five minutes*',
         excerpt:
-          'No Docker, no Postgres cluster, no cloud account required to start. Clone the repo, boot the Rust backend and Next.js site locally, seed the schema, and deploy to a €4 ARM server + Vercel when ready.',
+          'Use a local PostgreSQL instance and Better Auth. Seed the site, run the editor and Next.js, then deploy when ready.',
         summary:
-          'Step-by-step installation guide for Headcode CMS: local development with embedded Turso, JSON Schema export and zero-PII admin invites, MCP client setup, and production deployment on Uncloud + Vercel.',
+          'Step-by-step installation guide for Headcode CMS: local development with PostgreSQL, JSON Schema export and zero-PII admin invites, MCP client setup, and production deployment on Uncloud + Vercel.',
         cover: 'Install *Headcode*',
         tag: 'headcode',
         author: 'markus-tripp',
@@ -476,17 +476,18 @@ const installHeadcodeArticle = {
       data: {
         content: `Headcode CMS has two application deployments and uses a shared auth service.
 
-1. **\`apps/backend\`** runs the Rust MCP server, embedded Turso and the Vite editor at \`/admin\` in one [mstack](${mstackRepoUrl}) container.
+1. **\`apps/backend\`** connects to PostgreSQL and serves the Rust MCP endpoint and the Vite editor at \`/admin\` in one [mstack](${mstackRepoUrl}) container.
 2. **\`apps/base\`** (or your own site like \`apps/www\`) renders the public website and the draft preview in Next.js. It defines sections in \`headcode/sections.ts\` and refreshes the cache through a signed hook.
 
 ## Prerequisites
 
 - **Node.js** + **pnpm** for the Next.js site
+- **PostgreSQL 19** with a writable schema for the CMS and a separate database for Auth
 - **Rust** (\`rustup\`) for the single-tenant backend
 
 ## 1. Clone and run locally
 
-Clone \`main\` and start both the Rust backend (\`:3080\`) and the Next.js starter (\`:3082\`):`,
+Start mstack Auth on \`localhost:3081\` with its own database. In a separate terminal, export the CMS connection as \`DATABASE_URL\`. Run the following tabs in order. Enable MSTACK_ALLOW_DDL only for local development.`,
       },
     },
     {
@@ -494,22 +495,22 @@ Clone \`main\` and start both the Rust backend (\`:3080\`) and the Next.js start
       data: {
         title: 'Start Headcode CMS locally',
         description:
-          'Runs the Rust MCP backend on localhost:3080 (with embedded Turso) and the Next.js starter on localhost:3082.',
+          'Runs the Rust MCP backend on localhost:3080 (with PostgreSQL) and the Next.js starter on localhost:3082.',
         tabs: [
           {
             value: 'dev',
-            label: 'Clone & dev',
-            command: `git clone ${repoUrl}.git\ncd headcodecms\npnpm install\npnpm dev`,
+            label: 'Clone & install',
+            command: `git clone ${repoUrl}.git\ncd headcodecms\npnpm install\npnpm --dir apps/backend/web build`,
           },
           {
             value: 'bootstrap',
             label: 'Schema, seed & invite',
-            command: `pnpm --dir apps/base schema\ncd apps/backend\ncargo run -- schema ../base/headcode.schema.json\ncargo run -- seed ../base/headcode.seed.json\ncargo run -- invite create admin "Owner"`,
+            command: `pnpm --dir apps/base schema\ncd apps/backend\ncargo run -- --migrate\nexport MSTACK_ALLOW_DDL=1\ncargo run -- schema ../base/headcode.schema.json\ncargo run -- seed ../base/headcode.seed.json\ncargo run -- invite create admin "Owner"\ncd ../..`,
           },
           {
             value: 'revalidate',
             label: 'Signed revalidation',
-            command: `echo "HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)" >> apps/base/.env.local\ncd apps/backend\nHEADCODE_REVALIDATE_SECRET="$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)" \\\n  cargo run -- site http://localhost:3082/api/revalidate`,
+            command: `echo "HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)" >> apps/base/.env.local\ncd apps/backend\nHEADCODE_REVALIDATE_SECRET="$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)" \\\n  cargo run -- site http://localhost:3082/api/revalidate\ncd ../..\npnpm dev`,
           },
         ],
       },
@@ -562,13 +563,13 @@ Point Claude Code, Codex, or OpenCode at \`http://localhost:3080/mcp\` (or your 
     {
       name: text.name,
       data: {
-        content: `Once authenticated, your agent has access to all **23 MCP tools** (\`schema_get\`, \`entries_list\`, \`entry_get\`, \`entry_update\`, \`publish\`, \`preview_link\`, \`rollback\`, \`invite_create\`, \`backup_snapshot\`, and more) plus the **3 shipped MCP skills** (\`editorial\`, \`publish\`, \`admin\`).
+        content: `The server exposes **22 MCP tools** subject to your role (\`schema_get\`, \`entries_list\`, \`entry_get\`, \`entry_update\`, \`publish\`, \`preview_link\`, \`rollback\`, \`invite_create\`, and more) plus the **3 shipped MCP skills** (\`editorial\`, \`publish\`, \`admin\`).
 
 ## 4. Deploy to production (Uncloud + Vercel)
 
 Our recommended production setup keeps operations tiny and bills predictable:
 
-- **Backend + shared Better Auth:** one €4/month ARM64 VPS (for example Hetzner \`cax11\`) running [Uncloud](https://uncloud.run). Uncloud handles Caddy HTTPS and WireGuard networking in ~70 MiB of RAM; Headcode itself uses ~8 MiB.
+- **Backend + shared Better Auth:** run both services on [Uncloud](https://uncloud.run) with separate PostgreSQL credentials. Back up the database and uploaded media together.
 - **Frontend:** deploy \`apps/base\` (or your custom site app) to **Vercel**. Live pages read from \`HEADCODE_URL/live\` with Next.js \`'use cache'\`, images load from \`HEADCODE_URL/media/**\` via Vercel Image Optimization, and every publish fires an HMAC-signed \`POST /api/revalidate\`.`,
       },
     },
@@ -577,7 +578,7 @@ Our recommended production setup keeps operations tiny and bills predictable:
       data: {
         title: 'Deploy the backend container',
         description:
-          'Use the bundled auth profile for a standalone single-site setup, or omit it to share one mstack-auth service across your cluster.',
+          'Configure PostgreSQL, migrate the CMS and Auth databases, then deploy with bundled or shared Auth.',
         tabs: [
           {
             value: 'uncloud',

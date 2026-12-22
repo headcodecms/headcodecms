@@ -8,10 +8,10 @@ use axum::{
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::json;
-use turso::Connection;
+use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::cms::{Cms, fetch_entries_prefix, fetch_entry, types::Media};
+use crate::cms::{Cms, fetch_entries_prefix, fetch_entry, insert_media, types::Media};
 use crate::kit::{
     auth::Caller,
     members::{self, Role},
@@ -32,11 +32,11 @@ pub struct LiveQuery {
 
 /// `GET /live?prefix=blog/`: public live entries with their sections.
 pub async fn live_list(State(cms): State<Cms>, Query(query): Query<LiveQuery>) -> Response {
-    let conn = match cms.db.connect() {
+    let mut conn = match cms.db.acquire().await {
         Ok(c) => c,
         Err(err) => return server_error(err),
     };
-    match fetch_entries_prefix(&conn, "live", &query.prefix.unwrap_or_default()).await {
+    match fetch_entries_prefix(&mut conn, "live", &query.prefix.unwrap_or_default()).await {
         Ok(entries) => axum::Json(json!({ "entries": entries })).into_response(),
         Err(err) => server_error(err),
     }
@@ -44,11 +44,11 @@ pub async fn live_list(State(cms): State<Cms>, Query(query): Query<LiveQuery>) -
 
 /// `GET /live/{*slug}`: one public live entry, or 404.
 pub async fn live_get(State(cms): State<Cms>, Path(slug): Path<String>) -> Response {
-    let conn = match cms.db.connect() {
+    let mut conn = match cms.db.acquire().await {
         Ok(c) => c,
         Err(err) => return server_error(err),
     };
-    match fetch_entry(&conn, "live", &slug).await {
+    match fetch_entry(&mut conn, "live", &slug).await {
         Ok(Some(entry)) => axum::Json(entry).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(err) => server_error(err),
@@ -61,16 +61,16 @@ pub async fn draft_list(
     headers: HeaderMap,
     Query(query): Query<LiveQuery>,
 ) -> Response {
-    let conn = match cms.db.connect() {
+    let mut conn = match cms.db.acquire().await {
         Ok(c) => c,
         Err(err) => return server_error(err),
     };
-    match preview_allowed(&conn, &headers).await {
+    match preview_allowed(&mut conn, &headers).await {
         Ok(true) => {}
         Ok(false) => return no_store(StatusCode::UNAUTHORIZED.into_response()),
         Err(err) => return server_error(err),
     }
-    match fetch_entries_prefix(&conn, "draft", &query.prefix.unwrap_or_default()).await {
+    match fetch_entries_prefix(&mut conn, "draft", &query.prefix.unwrap_or_default()).await {
         Ok(entries) => no_store(axum::Json(json!({ "entries": entries })).into_response()),
         Err(err) => server_error(err),
     }
@@ -82,16 +82,16 @@ pub async fn draft_get(
     Path(slug): Path<String>,
     headers: HeaderMap,
 ) -> Response {
-    let conn = match cms.db.connect() {
+    let mut conn = match cms.db.acquire().await {
         Ok(c) => c,
         Err(err) => return server_error(err),
     };
-    match preview_allowed(&conn, &headers).await {
+    match preview_allowed(&mut conn, &headers).await {
         Ok(true) => {}
         Ok(false) => return no_store(StatusCode::UNAUTHORIZED.into_response()),
         Err(err) => return server_error(err),
     }
-    match fetch_entry(&conn, "draft", &slug).await {
+    match fetch_entry(&mut conn, "draft", &slug).await {
         Ok(Some(entry)) => no_store(axum::Json(entry).into_response()),
         Ok(None) => no_store(StatusCode::NOT_FOUND.into_response()),
         Err(err) => server_error(err),
@@ -133,18 +133,18 @@ pub async fn media_get(State(cms): State<Cms>, Path(file): Path<String>) -> Resp
 }
 
 /// `POST /media`: authenticated binary upload (Editor+), validated by magic bytes,
-/// stored in local volume and indexed in Turso.
+/// stored in local volume and indexed in PostgreSQL.
 pub async fn media_upload(
     State(cms): State<Cms>,
     axum::Extension(caller): axum::Extension<Caller>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let conn = match cms.db.connect() {
+    let mut conn = match cms.db.acquire().await {
         Ok(c) => c,
         Err(err) => return server_error(err),
     };
-    match members::role(&conn, &caller).await {
+    match members::role(&mut conn, &caller).await {
         Ok(Some(Role::Editor | Role::Admin)) => {}
         Ok(None) => {
             return (
@@ -156,6 +156,7 @@ pub async fn media_upload(
         Err(err) => return server_error(err),
     }
 
+    drop(conn);
     let raw_ct = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
@@ -202,49 +203,25 @@ pub async fn media_upload(
         Err(err) => return server_error(err),
     }
 
-    let inserted = conn
-        .execute(
-            "INSERT INTO media (id, src, pathname, content_type, size, width, height, blur_data_url, alt, created_at, created_by) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            (
-                id.as_str(),
-                src.as_str(),
-                pathname.as_str(),
-                content_type,
-                size,
-                width,
-                height,
-                blur_data_url.as_deref(),
-                alt.as_str(),
-                now.as_str(),
-                caller.sub.as_str(),
-            ),
-        )
-        .await;
-
-    if let Err(err) = inserted {
+    let media = Media {
+        id,
+        src,
+        pathname,
+        content_type: content_type.into(),
+        size,
+        width,
+        height,
+        blur_data_url,
+        alt,
+        created_at: now,
+    };
+    if let Err(err) = insert_media(&cms.db, &media, &caller.sub).await {
         let storage = cms.storage.clone();
-        let del_key = pathname.clone();
-        let _ = tokio::task::spawn_blocking(move || storage.delete(&del_key)).await;
+        let _ = tokio::task::spawn_blocking(move || storage.delete(&media.pathname)).await;
         return server_error(err);
     }
 
-    (
-        StatusCode::CREATED,
-        axum::Json(Media {
-            id,
-            src,
-            pathname,
-            content_type: content_type.into(),
-            size,
-            width,
-            height,
-            blur_data_url,
-            alt,
-            created_at: now,
-        }),
-    )
-        .into_response()
+    (StatusCode::CREATED, axum::Json(media)).into_response()
 }
 
 fn bad_request(message: &str) -> Response {
@@ -270,20 +247,18 @@ fn no_store(mut resp: Response) -> Response {
     resp
 }
 
-async fn preview_allowed(conn: &Connection, headers: &HeaderMap) -> Result<bool> {
+async fn preview_allowed(conn: &mut PgConnection, headers: &HeaderMap) -> Result<bool> {
     let Some(given) = headers
         .get("x-headcode-preview")
         .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.trim().is_empty())
     else {
         return Ok(false);
     };
-    let mut rows = conn
-        .query("SELECT preview_token FROM settings WHERE id = 1", ())
-        .await?;
-    let stored: Option<String> = match rows.next().await? {
-        Some(row) => row.get(0)?,
-        None => None,
-    };
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT preview_token FROM settings WHERE id = 1")
+            .fetch_one(conn)
+            .await?;
     Ok(stored.is_some_and(|token| constant_time_eq(token.as_bytes(), given.as_bytes())))
 }
 

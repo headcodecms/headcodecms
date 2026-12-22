@@ -60,7 +60,7 @@ export default function Page() {
         and start working directly from chat.
       </p>
 
-      <h2>23 MCP tools + built-in MCP Skills</h2>
+      <h2>22 MCP tools + built-in MCP Skills</h2>
       <p>
         Built on <code>rmcp 3.11</code> with <code>skills-fs</code>, the backend serves both typed tools and
         SHA-256-verified editorial, publish, and admin skills right from the server:
@@ -82,8 +82,8 @@ export default function Page() {
           <code>media_list</code>, <code>media_add</code>, <code>media_delete</code>
         </li>
         <li>
-          <strong>Zero-PII team management (admins):</strong> <code>members_list</code>, <code>invite_create</code>,{" "}
-          <code>invite_redeem</code>, <code>member_revoke</code>
+          <strong>Team and invites:</strong> <code>members_list</code>, <code>invite_create</code>,{" "}
+          <code>invite_revoke</code>, <code>invite_redeem</code>, <code>member_role</code>, <code>member_revoke</code>
         </li>
       </ul>
 

@@ -8,12 +8,12 @@ import { mstackRepoUrl, readmeUrl } from "@/lib/docs"
 export const metadata: Metadata = {
   title: "Self-hosted · Headcode CMS",
   description:
-    "Run Headcode CMS entirely on your own server with Docker Compose or Uncloud — Rust binary, embedded Turso, bundled Better Auth, and Next.js.",
+    "Run Headcode CMS entirely on your own server with Docker Compose or Uncloud — Rust binary, PostgreSQL, bundled Better Auth, and Next.js.",
 }
 
 const prompt = `Deploy Headcode CMS completely self-hosted on my ARM64 server using github.com/headcodecms/headcodecms
 and the mstack skills in github.com/markustripp/mstack.
-Use Uncloud with bundled auth, configure encrypted restic backups via VACUUM INTO to S3, and run smoke.mjs.`
+Use Uncloud with bundled auth, configure PostgreSQL and media backups, and run smoke.mjs.`
 
 export default function Page() {
   return (
@@ -24,16 +24,16 @@ export default function Page() {
           Your <em>own</em> server
         </>
       }
-      lead="One Rust binary with embedded Turso, bundled Better Auth, and standalone Next.js — on any Linux server, without Kubernetes or external databases."
+      lead="Run the Rust backend, PostgreSQL, Better Auth and Next.js on your own Linux server."
     >
       <h2>What runs</h2>
       <ul>
         <li>
-          <strong>Backend</strong>: single-tenant Rust binary (~7–8 MiB RAM idle) with embedded Turso and a persistent{" "}
-          <code>/data</code> volume for the <code>.db</code> file and <code>/media</code>
+          <strong>Backend</strong>: one Rust process per site with its own PostgreSQL schema and a persistent{" "}
+          <code>/data</code> volume for uploaded media
         </li>
         <li>
-          <strong>Auth</strong>: Better Auth on Node 26 + <code>node:sqlite</code> (shared across all your services, or
+          <strong>Auth</strong>: Better Auth on Node.js with its own PostgreSQL credentials (shared across all your services, or
           started alongside Headcode via <code>--profile with-auth</code>)
         </li>
         <li>
@@ -42,6 +42,12 @@ export default function Page() {
       </ul>
 
       <h2>Quick start with Docker Compose or Uncloud</h2>
+      <p>
+        Provision PostgreSQL first. Give each service a separate login and schema. Run the CMS migration
+        with <code>headcode --migrate</code> and the Auth migration with <code>node server.mjs --migrate</code>
+        using the deployment roles. Set <code>HEADCODE_DATABASE_URL</code> and, for bundled Auth,{" "}
+        <code>AUTH_DATABASE_URL</code> to the restricted runtime credentials.
+      </p>
       <Command
         tabs={[
           { label: "Docker Compose (bundled auth)", code: "docker compose --profile with-auth up -d" },
@@ -51,36 +57,26 @@ export default function Page() {
 
       <h2>Backups and moving hosts</h2>
       <p>
-        Because each site stores its entire state in one Turso file plus <code>/media</code>, backups and migrations
-        stay simple:
+        PostgreSQL stores drafts, live content, snapshots and media metadata. The files are in{" "}
+        <code>/data/media</code>. Pause edits while copying both so the files match their database records.
       </p>
       <ul>
         <li>
-          <strong>Backups:</strong> run an online <code>VACUUM INTO</code> snapshot and push it via encrypted{" "}
-          <code>restic</code> to S3 (see <code>infra/uncloud/backup.sh</code> in{" "}
-          <a href={mstackRepoUrl} target="_blank" rel="noopener noreferrer">
-            mstack
-          </a>
-          ).
+          Back up PostgreSQL with <code>infra/postgres/backup.sh</code> in{" "}
+          <a href={mstackRepoUrl} target="_blank" rel="noopener noreferrer">mstack</a>.
+          Include the separate Auth database and the media volume in your recovery plan.
         </li>
         <li>
-          <strong>Moving servers:</strong> move one container and its <code>.db</code> file across your Uncloud
-          WireGuard mesh with zero DNS propagation wait using the <code>mstack-move</code> skill.
-        </li>
-        <li>
-          <strong>5-layer patching:</strong> <code>unattended-upgrades</code> for Linux, daily{" "}
-          <code>cargo audit</code> + <code>trivy</code> CVE radar opening agent PRs, fast ARM64 builds, and{" "}
-          <code>uc deploy</code>.
+          Test the restore on an isolated instance. Verify the live site, a draft preview and an uploaded image
+          before switching hosts.
         </li>
       </ul>
 
       <h2>Let your coding agent run it</h2>
       <Code filename="Prompt" language="text" code={prompt} />
 
-      <Note title="Honest trade-off on container swaps">
-        Single-writer embedded Turso intentionally trades roughly 1–2 seconds during a backend container swap (
-        <code>SIGTERM</code> shutdown + ~14 ms Rust boot) for zero database clusters and rock-solid per-site isolation.
-        Cached frontends never notice.
+      <Note title="What rollback covers">
+        A publish snapshot restores live entries. You still need backups for drafts, access settings and media.
       </Note>
 
       <p>
