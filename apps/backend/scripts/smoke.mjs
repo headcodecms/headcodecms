@@ -281,9 +281,6 @@ check(
   `skills (${skills.result?.skills?.length}): ${skills.result?.skills?.map((s) => s.uri ?? s.name ?? s.title).join(", ")}`,
 );
 
-const backup = await call(admin.token, "backup_snapshot");
-check(backup.size_bytes > 0 && backup.path, `online VACUUM INTO backup (${backup.size_bytes} bytes)`);
-
 // 5. Schema, draft/live, media binary upload, preview, publish, rollback.
 const saved = await call(admin.token, "schema_get");
 const smokeSection = {
@@ -375,7 +372,11 @@ try {
     changes.changes?.some((c) => c.slug === "smoke" && c.status === "new"),
     "changes_list shows new draft entry",
   );
-  const { token: previewToken } = await call(admin.token, "preview_link");
+  const [{ token: previewToken }, concurrent] = await Promise.all([
+    call(admin.token, "preview_link"),
+    call(admin.token, "preview_link"),
+  ]);
+  check(previewToken && previewToken === concurrent.token, "concurrent preview links agree");
   const draftUrl = `${baseUrl}/draft/smoke`;
   const previewRes = await fetch(draftUrl, {
     headers: { "x-headcode-preview": previewToken },
@@ -402,6 +403,8 @@ try {
       afterPublish.sections?.[0]?.data?.title === "Smoke",
     `publish -> live + event (${published.event_id})`,
   );
+  const history = await call(admin.token, "snapshots_list");
+  check(history.snapshots?.[0]?.id === published.snapshot, "published snapshot heads the history");
   const rolledBack = await call(admin.token, "rollback", {
     snapshot: published.snapshot,
   });

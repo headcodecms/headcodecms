@@ -24,12 +24,12 @@ const features = [
     tagline: 'mstack Rust core',
     title: (
       <>
-        Secure, fast, scalable, in <em>8 MB</em> of RAM.
+        One <em>Rust</em> backend per site.
       </>
     ),
     image: <RustVisual />,
     problem:
-      'Multi-tenant SaaS stacks and shared Postgres clusters add heavy operational overhead, latency, and blast radius before you even connect an agent.',
+      'When sites share database credentials, a single configuration mistake can expose content from another site.',
     solution: (
       <>
         Headcode CMS runs on{' '}
@@ -41,14 +41,12 @@ const features = [
         >
           mstack
         </a>
-        : a single-tenant Rust binary with embedded Turso (~14 ms boot, ~7–8 MiB
-        RAM). Every site or internal MCP service gets its own container and
-        database file, showing what mstack and mstack-hub make possible for
-        companies.
+        : a single-tenant Rust binary that connects to PostgreSQL through SQLx.
+        Each site has its own schema, runtime login and media volume.
       </>
     ),
     example:
-      'One ~€6/month German ARM64 server runs dozens of isolated Headcode sites and internal MCP backends side by side.',
+      'The public website and the company intranet can share a PostgreSQL server while keeping separate access rules.',
   },
   {
     id: 'rmcp',
@@ -73,7 +71,7 @@ const features = [
           rmcp
         </a>
         , the official Rust SDK for MCP (the protocol from Anthropic), exposing
-        23 typed tools and built-in MCP Skills (<code>skills-fs</code>) with
+        22 typed tools and built-in MCP Skills (<code>skills-fs</code>) with
         SHA-256 verification. On the web side, every page also serves clean
         Markdown (<code>?md</code>) and <code>/llms.txt</code>.
       </>
@@ -109,7 +107,7 @@ const features = [
     problem:
       'Picking an EU region on a US cloud still leaves companies under US CLOUD Act jurisdiction and dependent on external SaaS pricing.',
     solution:
-      'Headcode CMS and mstack follow GDPR data minimization and Privacy by Design from the data model up. Run on German Hetzner servers (Falkenstein / Nuremberg, ISO 27001) or entirely on your own Linux hardware, with encrypted VACUUM INTO backups and 5-layer agent patching.',
+      'Headcode CMS and mstack follow GDPR data minimization and Privacy by Design from the data model up. Run on German Hetzner servers (Falkenstein / Nuremberg, ISO 27001) or entirely on your own Linux hardware, with separate backups for PostgreSQL and uploaded files.',
     example:
       'Run backend, auth, and standalone Next.js 100% on European or on-premises servers when zero US subprocessors are allowed.',
   },
@@ -151,7 +149,7 @@ const features = [
         >
           mstack
         </a>
-        , Turso, Better Auth, Next.js, and axum are MIT licensed;{' '}
+        , Better Auth, Next.js, and axum are MIT licensed;{' '}
         <a
           href={rmcpRepoUrl}
           target="_blank"

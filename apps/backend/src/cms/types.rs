@@ -135,7 +135,7 @@ pub struct MemberRevokeParams {
     pub sub: String,
 }
 
-#[derive(Clone, Deserialize, Serialize, JsonSchema)]
+#[derive(sqlx::FromRow, Clone, Deserialize, Serialize, JsonSchema)]
 pub struct Entry {
     pub slug: String,
     pub sections: Value,
@@ -143,7 +143,7 @@ pub struct Entry {
     pub updated_by: String,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(sqlx::FromRow, Serialize, JsonSchema)]
 pub struct Listed {
     pub slug: String,
     pub updated_at: String,
@@ -180,7 +180,7 @@ pub struct RolledBack {
     pub site_refreshed: bool,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(sqlx::FromRow, Serialize, JsonSchema)]
 pub struct Snapshot {
     pub id: i64,
     pub reason: String,
@@ -194,7 +194,7 @@ pub struct Snapshots {
     pub snapshots: Vec<Snapshot>,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(sqlx::FromRow, Serialize, JsonSchema)]
 pub struct Media {
     pub id: String,
     pub src: String,
@@ -265,10 +265,4 @@ pub struct InviteCreated {
 #[derive(Serialize, JsonSchema)]
 pub struct InviteRedeemed {
     pub member: Member,
-}
-
-#[derive(Serialize, JsonSchema)]
-pub struct BackupResult {
-    pub path: String,
-    pub size_bytes: u64,
 }

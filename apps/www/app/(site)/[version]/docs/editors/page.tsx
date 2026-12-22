@@ -59,7 +59,7 @@ export default function Page() {
       </p>
       <Code filename="Prompt" language="text" code='Create a one-time editor invite labeled "Anna" and give me the link.' />
       <p>
-        Only the SHA-256 hash of the invite token is stored in Turso. Once Anna opens the link and authenticates via
+        Only the SHA-256 hash of the invite token is stored in PostgreSQL. Once Anna opens the link and authenticates via
         Better Auth, her opaque <code>(iss, sub)</code> identity receives the editor role and the invite is burned.
       </p>
 
@@ -68,7 +68,7 @@ export default function Page() {
 
       <Note title="Agents inherit your rights — never more">
         When you connect OpenCode, Claude, or ChatGPT over OAuth 2.1, the backend verifies your short-lived JWT via
-        multi-issuer JWKS and looks up your role in its own Turso database. Revoke a member once and both their admin
+        multi-issuer JWKS and looks up your role in its own PostgreSQL schema. Revoke a member once and both their admin
         session and their connected agents lose write access immediately.
       </Note>
     </DocsPage>

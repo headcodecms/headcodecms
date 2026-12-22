@@ -19,14 +19,14 @@ export default function Page() {
           Set up by <em>your agent</em>
         </>
       }
-      lead="Headcode pairs a single-tenant Rust MCP backend (built on mstack with embedded Turso) with a plain Next.js site and shared zero-PII auth. Your coding agent sets it up; people and agents edit the same draft."
+      lead="Headcode pairs a single-tenant Rust MCP backend (built on mstack with PostgreSQL) with a plain Next.js site and shared zero-PII auth. Your coding agent sets it up; people and agents edit the same draft."
     >
       <Note title="Built on mstack">
         Headcode CMS runs on{" "}
         <a href={mstackRepoUrl} target="_blank" rel="noopener noreferrer">
           mstack
         </a>{" "}
-        (single-tenant Rust + embedded Turso) on the <code>main</code> branch. Older releases remain available on the{" "}
+        (single-tenant Rust + PostgreSQL) on the <code>main</code> branch. Older releases remain available on the{" "}
         <code>v3</code> and <code>v2</code> branches.
       </Note>
 
@@ -42,7 +42,7 @@ export default function Page() {
           Invites.
         </li>
         <li>
-          <strong>A single-tenant MCP server</strong> at <code>/mcp</code> with 23 tools and built-in MCP Skills (
+          <strong>A single-tenant MCP server</strong> at <code>/mcp</code> with 22 tools and built-in MCP Skills (
           <code>skills-fs</code>) for OpenCode, Claude, ChatGPT, and your own agents.
         </li>
       </ul>
@@ -52,7 +52,7 @@ export default function Page() {
         <li>
           <strong>Backend (<code>apps/backend</code>)</strong>: one Rust binary on <code>mstack</code> using{" "}
           <code>axum</code>, <code>rmcp 3.11</code> (the official Rust SDK for MCP, the protocol from Anthropic), and
-          native embedded <code>turso 0.9</code>. It serves the editor at <code>/admin</code> and MCP at <code>/mcp</code>,
+          <code>SQLx</code> for PostgreSQL. It serves the editor at <code>/admin</code> and MCP at <code>/mcp</code>,
           stores media on a local volume and validates content against your JSON Schema.
         </li>
         <li>
@@ -79,11 +79,10 @@ export default function Page() {
       <h2>Pick where it runs</h2>
       <ul>
         <li>
-          <Link href="/docs/install/local">Local</Link>: backend with embedded Turso and Next.js site with one command.
-          No Docker, no database server.
+          <Link href="/docs/install/local">Local</Link>: backend with PostgreSQL and a Next.js site on your machine.
         </li>
         <li>
-          <Link href="/docs/install/vercel">Uncloud &amp; Vercel</Link>: Rust backend on a €4 ARM64 server with Uncloud,
+          <Link href="/docs/install/vercel">Uncloud &amp; Vercel</Link>: Rust backend on an ARM64 server with Uncloud,
           Next.js frontend on Vercel. Recommended for production.
         </li>
         <li>

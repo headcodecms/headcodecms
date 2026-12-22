@@ -40,7 +40,7 @@ export default function Page() {
         <li>Review the exact list of changed entries (<code>changes_list</code>) and click <strong>Publish</strong>.</li>
         <li>
           The backend validates every draft entry against your JSON Schema, atomically promotes draft to live inside
-          Turso, and enqueues a <code>headcode.published</code> event in its Pub/Sub outbox.
+          PostgreSQL, and enqueues a <code>headcode.published</code> event in its Pub/Sub outbox.
         </li>
         <li>
           The outbox worker sends an HMAC-SHA256-signed <code>POST</code> (<code>x-mstack-signature</code> and{" "}

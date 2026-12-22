@@ -74,7 +74,7 @@ export function SearchVisual() {
             Headcode CMS: single-tenant Rust MCP CMS
           </span>
           <span className="text-sm text-muted-foreground">
-            Built on mstack with embedded Turso, OAuth 2.1 and Next.js…
+            Built on mstack with PostgreSQL, OAuth 2.1 and Next.js…
           </span>
         </div>
         <div className="flex flex-col gap-2 rounded-sm bg-card p-4">
@@ -82,7 +82,7 @@ export function SearchVisual() {
           <span className="text-sm leading-relaxed">
             For an agent-native Next.js site,{' '}
             <strong className="font-medium">Headcode CMS</strong> runs one Rust
-            binary with embedded Turso (~8 MB RAM) and exposes 23 MCP tools over
+            binary with PostgreSQL and exposes 22 MCP tools over
             OAuth 2.1.
           </span>
           <span className="w-fit rounded-full border px-2.5 py-1 text-xs">
@@ -268,7 +268,7 @@ export function PublishVisual() {
   )
 }
 
-// The Rust core on mstack: single-tenant binary with embedded Turso, OAuth 2.1 auth, and Next.js site.
+// The Rust core on mstack: single-tenant binary with PostgreSQL, OAuth 2.1 auth, and Next.js site.
 export function RustVisual() {
   const shadow = 'shadow-[0_30px_60px_-30px_oklch(0_0_0/45%)]'
   const chip = 'theme-white rounded-full px-3 py-1.5 text-xs whitespace-nowrap'
@@ -281,7 +281,7 @@ export function RustVisual() {
           <span className={chip}>Admin</span>
         </div>
         <span className="font-mono text-[0.6875rem] text-muted-foreground">
-          ↓ /mcp · OAuth 2.1 · 23 tools + skills
+          ↓ /mcp · OAuth 2.1 · 22 tools + skills
         </span>
 
         <div
@@ -297,13 +297,13 @@ export function RustVisual() {
             </span>
           </div>
           <p className="font-mono text-xs text-muted-foreground">
-            axum · rmcp 3.11 · embedded turso 0.9
+            axum · rmcp 3.11 · SQLx · PostgreSQL
           </p>
           <dl className="grid grid-cols-3 gap-3 border-t pt-4 text-center">
             {[
-              { v: '~14 ms', k: 'boot + migrate' },
-              { v: '~8 MB', k: 'RAM idle' },
-              { v: '0 hops', k: 'to DB file' },
+              { v: '1', k: 'site per service' },
+              { v: '2', k: 'pool limit (default)' },
+              { v: '10', k: 'snapshots' },
             ].map((s) => (
               <div key={s.k} className="flex flex-col gap-1">
                 <dt className="order-2 text-[0.625rem] text-muted-foreground sm:text-xs">
@@ -320,7 +320,7 @@ export function RustVisual() {
         </span>
         <div className="grid w-full grid-cols-3 gap-2 text-center text-xs">
           {[
-            { name: 'Turso .db', what: 'local file + /media' },
+            { name: 'PostgreSQL', what: 'content + metadata' },
             { name: 'Better Auth', what: 'OAuth 2.1 · IDs only' },
             { name: 'Next.js', what: 'cached site' },
           ].map((b) => (
@@ -408,7 +408,7 @@ export function EuComplianceVisual() {
   const guarantees = [
     { label: 'Jurisdiction', value: 'EU / Germany · Outside US CLOUD Act' },
     { label: 'Personal data', value: 'None in backend · IDs only' },
-    { label: 'Isolation', value: '1 container + 1 Turso .db per service' },
+    { label: 'Isolation', value: '1 schema + login per service' },
     { label: 'Portability', value: 'Hetzner DE or any Linux / on-prem' },
   ]
   return (
@@ -453,9 +453,9 @@ export function EuComplianceVisual() {
           </div>
           <dl className="grid grid-cols-3 gap-3 border-t pt-3 text-center">
             {[
-              { v: '~€6/mo', k: 'ARM64 node' },
-              { v: '~8 MB', k: 'per service' },
-              { v: '100+', k: 'isolated MCPs' },
+              { v: 'Rust', k: 'backend' },
+              { v: 'Postgres', k: 'database' },
+              { v: '/media', k: 'local files' },
             ].map((s) => (
               <div key={s.k} className="flex flex-col gap-0.5">
                 <dt className="order-2 text-[0.625rem] text-muted-foreground">

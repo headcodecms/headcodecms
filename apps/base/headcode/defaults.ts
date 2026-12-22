@@ -93,7 +93,7 @@ export const defaultMeta = {
   data: {
     title: 'Headcode CMS v4 - Agentic Web CMS',
     description:
-      'Single-tenant Rust MCP CMS built on mstack with embedded Turso, OAuth 2.1, zero-PII invites, and a Next.js frontend with draft preview and instant revalidation.',
+      'Single-tenant Rust MCP CMS built on mstack with PostgreSQL, OAuth 2.1, zero-PII invites, and a Next.js frontend with draft preview and instant revalidation.',
   },
 }
 
@@ -124,7 +124,7 @@ export const defaultLogos = {
     eyebrow: 'Built with',
     items: [
       { name: 'Rust', iconPath: '' },
-      { name: 'Turso', iconPath: '' },
+      { name: 'PostgreSQL', iconPath: '' },
       { name: 'MCP', iconPath: '' },
       { name: 'Next.js', iconPath: '' },
       { name: 'Vercel', iconPath: '' },
@@ -163,7 +163,7 @@ export const defaultImageTexts = [
     name: imageText.name,
     data: {
       eyebrow: 'Agent-native MCP',
-      title: '23 MCP tools and built-in skills',
+      title: '22 MCP tools and built-in skills',
       description:
         'The Rust backend exposes a Streamable HTTP MCP server with editorial, publish, and admin skills so OpenCode, Claude, or ChatGPT can draft and verify changes safely.',
       image: null,
@@ -211,9 +211,9 @@ export const defaultImageTexts = [
     name: imageText.name,
     data: {
       eyebrow: 'Self-hosted & lean',
-      title: 'One Rust binary, embedded Turso',
+      title: 'One Rust binary, PostgreSQL',
       description:
-        'Runs in roughly 8 MB of RAM on your own ARM64 server with embedded Turso and local /media storage. Next.js caches live pages on Vercel and refreshes via signed webhooks.',
+        'Runs on your own server with PostgreSQL for content and a local /media volume for uploads. Next.js caches live pages on Vercel and refreshes via signed webhooks.',
       image: null,
       reversed: false,
       action: {
@@ -237,8 +237,8 @@ Headcode v4 is a single-tenant Rust MCP backend built on \`mstack\` paired with 
 ### What you get on day one
 
 - **Typed Zod schemas** in \`headcode/sections.ts\` compiled to JSON Schema for backend validation.
-- **Streamable HTTP MCP server** (\`rmcp\`) with 23 tools, built-in editorial/publish/admin skills, and OAuth 2.1.
-- **Embedded Turso + local media** on one small container, paired with Next.js \`'use cache'\`, Vercel Image Optimization, and signed webhook revalidation.
+- **Streamable HTTP MCP server** (\`rmcp\`) with 22 tools, built-in editorial/publish/admin skills, and OAuth 2.1.
+- **PostgreSQL + local media**, paired with Next.js \`'use cache'\`, Vercel Image Optimization, and signed webhook revalidation.
 - **Zero-PII membership** using verified \`(iss, sub)\` identities and hashed one-time invite tokens.
 
 > Agents draft structured content through MCP. People review the live preview and click publish.
@@ -252,11 +252,11 @@ export const defaultLlmsTxt = {
   data: {
     content: `# Headcode CMS v4
 
-> Headcode CMS v4 is a single-tenant Rust MCP content backend built on mstack (embedded Turso, local /media, Better Auth OAuth 2.1, zero-PII invites) paired with a plain Next.js frontend.
+> Headcode CMS v4 is a single-tenant Rust MCP content backend built on mstack (PostgreSQL, local /media, Better Auth OAuth 2.1, zero-PII invites) paired with a plain Next.js frontend.
 
 ## Summary
 
-Headcode CMS provides Zod-typed website sections, draft/live snapshots with rollback, signed Next.js cache revalidation, a human admin UI, and a Streamable HTTP MCP server with 23 tools and built-in skills for authenticated AI clients.
+Headcode CMS provides Zod-typed website sections, draft/live snapshots with rollback, signed Next.js cache revalidation, a human admin UI, and a Streamable HTTP MCP server with 22 tools and built-in skills for authenticated AI clients.
 
 ## Key Links
 
@@ -426,26 +426,29 @@ export const defaultDocs = [
     data: {
       content: `## Local quickstart
 
-Headcode CMS v4 splits cleanly into two parts: a single-tenant Rust MCP backend (\`apps/backend\` on port \`3080\` with embedded Turso) and a plain Next.js site (\`apps/base\` on port \`3082\`).
+Headcode CMS v4 splits cleanly into two parts: a single-tenant Rust MCP backend (\`apps/backend\` on port \`3080\` with PostgreSQL) and a plain Next.js site (\`apps/base\` on port \`3082\`).
 
 \`\`\`bash
 git clone https://github.com/headcodecms/headcodecms.git
 cd headcodecms
 pnpm install
-pnpm dev
+pnpm --dir apps/backend/web build
 \`\`\`
 
-Generate the JSON Schema and seed content from \`apps/base\`, load them into Turso, and mint your first zero-PII admin invite:
+Start PostgreSQL and run mstack Auth on \`localhost:3081\` with its own database. Export \`DATABASE_URL\` for the CMS in this terminal. Use a separate, writable PostgreSQL schema and enable MSTACK_ALLOW_DDL only for local development. Generate the JSON Schema and seed content from \`apps/base\`, load them into PostgreSQL, and mint your first zero-PII admin invite:
 
 \`\`\`bash
 pnpm --dir apps/base schema
 cd apps/backend
+cargo run -- --migrate
+export MSTACK_ALLOW_DDL=1
 cargo run -- schema ../base/headcode.schema.json
 cargo run -- seed ../base/headcode.seed.json
 cargo run -- invite create admin "Owner"
+cd ../..
 \`\`\`
 
-Open the printed \`/admin?invite=<token>\` link in your browser to sign in through Better Auth and claim the initial admin role.
+After starting the site, open the printed \`/admin?invite=<token>\` link in your browser to sign in through Better Auth and claim the initial admin role.
 
 ### Signed live cache revalidation
 
@@ -456,6 +459,8 @@ echo "HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)" >> apps/base/.env.loca
 cd apps/backend
 HEADCODE_REVALIDATE_SECRET="$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)" \\
   cargo run -- site http://localhost:3082/api/revalidate
+cd ../..
+pnpm dev
 \`\`\``,
     },
   },
@@ -515,7 +520,7 @@ HEADCODE_REVALIDATE_SECRET="$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.loc
       eyebrow: 'Backend',
       title: 'Single-tenant Rust on mstack',
       description:
-        'Built with axum, rmcp (with skills-fs), and native embedded Turso. Media uploads are validated by magic bytes and served from a persistent local volume at /media.',
+        'Built with axum, rmcp (with skills-fs), and SQLx for PostgreSQL. Media uploads are validated by magic bytes and served from a persistent local volume at /media.',
       image: null,
       reversed: false,
       action: {

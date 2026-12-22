@@ -11,7 +11,7 @@ const options = [
     n: '01',
     label: 'Preferred · 100% EU / Sovereign',
     title: 'Self-hosted on your own servers',
-    text: 'Run the Rust backend, Better Auth, and standalone Next.js on your own Linux servers or hardware. We run it on German Hetzner servers (~€6/month) managed via the hcloud CLI and Uncloud. Nothing leaves your infrastructure.',
+    text: 'Run the Rust backend, PostgreSQL, Better Auth, and standalone Next.js on your own Linux servers or hardware. We run it on German Hetzner servers (~€6/month) managed via the hcloud CLI and Uncloud. Nothing leaves your infrastructure.',
     cta: 'Self-hosting guide',
     href: '/docs/install/self-hosted',
     highlight: true,
@@ -20,7 +20,7 @@ const options = [
     n: '02',
     label: 'Optional hybrid',
     title: 'EU backend + Vercel frontend',
-    text: 'Keep the Rust MCP backend, embedded Turso, and Better Auth on your European server, and serve cached public Next.js pages globally on Vercel with Image Optimization and instant webhook refresh.',
+    text: 'Keep the Rust MCP backend, PostgreSQL, and Better Auth on your European server, and serve cached public Next.js pages globally on Vercel with Image Optimization and instant webhook refresh.',
     cta: 'Uncloud & Vercel guide',
     href: '/docs/install/vercel',
     highlight: false,
@@ -40,9 +40,8 @@ export function Deploy() {
           }
         >
           <p className="type-lead max-w-[40rem] text-muted-foreground">
-            One Rust binary and one embedded Turso file. No Kubernetes, no
-            Postgres cluster, and every component is free and open source (MIT
-            and Apache 2.0).
+            Keep the editor, PostgreSQL and media on your own servers. Serve
+            the Next.js website there too, or deploy it to Vercel.
           </p>
         </SectionHead>
 

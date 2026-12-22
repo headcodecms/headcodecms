@@ -6,11 +6,13 @@ RUN pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
-FROM rust:1-bookworm AS build
+FROM rust:1.100-bookworm AS build
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
-RUN cargo build --locked --release --bin headcode
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    cargo build --locked --release --bin headcode && cp target/release/headcode /usr/local/bin/headcode
 
 FROM debian:bookworm-slim
 LABEL org.opencontainers.image.source="https://github.com/headcodecms/headcodecms"
@@ -22,7 +24,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && mkdir -p /app /data \
   && chown -R headcode:headcode /app /data
 WORKDIR /app
-COPY --from=build /app/target/release/headcode /usr/local/bin/headcode
+COPY --from=build /usr/local/bin/headcode /usr/local/bin/headcode
 COPY --chown=headcode:headcode skills ./skills
 COPY --from=admin /app/web/dist ./web/dist
 USER headcode

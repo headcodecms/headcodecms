@@ -7,15 +7,18 @@ import { readmeUrl } from "@/lib/docs"
 export const metadata: Metadata = {
   title: "Install locally · Headcode CMS",
   description:
-    "Run the Headcode editor and MCP server locally with embedded Turso and a Next.js site.",
+    "Run the Headcode editor and MCP server locally with PostgreSQL and a Next.js site.",
 }
 
 const run = `git clone https://github.com/headcodecms/headcodecms.git
 cd headcodecms
-pnpm install`
+pnpm install
+pnpm --dir apps/backend/web build`
 
 const bootstrap = `pnpm --dir apps/base schema
 cd apps/backend
+cargo run -- --migrate
+export MSTACK_ALLOW_DDL=1
 cargo run -- schema ../base/headcode.schema.json
 cargo run -- seed ../base/headcode.seed.json
 cargo run -- invite create admin "Owner"
@@ -29,7 +32,7 @@ cd ../..
 pnpm dev`
 
 const prompt = `Run Headcode CMS locally from github.com/headcodecms/headcodecms.
-Export the schema and seed entries, load them into embedded Turso, create an initial admin invite,
+Export the schema and seed entries, load them into PostgreSQL, create an initial admin invite,
 and configure signed cache revalidation for http://localhost:3082/api/revalidate.`
 
 export default function Page() {
@@ -51,6 +54,7 @@ export default function Page() {
         <li>
           <strong>Rust</strong> with <a href="https://rustup.rs">rustup</a> for the <code>mstack</code> backend
         </li>
+        <li>PostgreSQL 19, installed locally or running in Docker</li>
       </ul>
 
       <h2>2. Install Headcode and start auth</h2>
@@ -58,16 +62,20 @@ export default function Page() {
       <p>
         Run <code>mstack/services/auth</code> separately at <code>http://localhost:3081</code>.
         Include <code>http://localhost:3080/mcp</code> in <code>MCP_RESOURCES</code>.
+        Give Auth its own <code>DATABASE_URL</code> and run <code>node server.mjs --migrate</code> before starting it.
       </p>
 
       <h2>3. Initialize a new site</h2>
       <p>
-        Before starting the CMS, generate the schema, load the starter content and create an admin invite.
+        In your CMS terminal, export <code>DATABASE_URL</code> for a separate, writable PostgreSQL schema.
+        Run the migration first. <code>MSTACK_ALLOW_DDL=1</code> lets you reuse this login for local development.
+        In production, use a separate runtime login without schema creation rights and omit this flag.
         Keep the printed link for the next step.
       </p>
       <Code filename="Terminal" language="bash" code={bootstrap} />
       <Note title="Upgrading an existing site">
-        Keep your data directory and skip the seed and invite commands. Regenerate the schema with{" "}
+        For an existing PostgreSQL site, preserve the database and media volume and skip the seed and invite commands.
+        Switching from an embedded database requires a separate content import. Regenerate the site schema with{" "}
         <code>pnpm --dir apps/base schema</code> and send it to the running CMS with <code>schema_push</code>.
       </Note>
 
@@ -87,13 +95,13 @@ export default function Page() {
       <h2>Or let your agent do it</h2>
       <Code filename="Prompt" language="text" code={prompt} />
 
-      <Note title="One database file, easy reset">
-        Locally, your embedded Turso database and uploaded media stay inside the project folder. Delete the local data
-        directory whenever you want a clean slate.
+      <Note title="Local data">
+        Content lives in PostgreSQL. Uploaded files live in <code>apps/backend/data/media</code> by default.
+        Use a disposable PostgreSQL database for <code>TEST_DATABASE_URL</code> when running the tests.
       </Note>
 
       <p>
-        Verify everything end to end with <code>pnpm lint &amp;&amp; pnpm typecheck &amp;&amp; pnpm test</code>, or take
+        Run the project checks with <code>pnpm lint &amp;&amp; pnpm typecheck &amp;&amp; pnpm test</code>, or take
         it live with <Link href="/docs/install/vercel">Uncloud &amp; Vercel</Link> or{" "}
         <Link href="/docs/install/self-hosted">full self-hosting</Link>. Full flags live in the{" "}
         <a href={readmeUrl} target="_blank" rel="noopener noreferrer">

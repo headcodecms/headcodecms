@@ -6,7 +6,7 @@ use chrono::Utc;
 use headcode::{
     MIGRATIONS,
     cms::{
-        Cms, load_schema, push_schema,
+        Cms, content_tx, load_schema, push_schema,
         schema::{Schema, Section},
     },
     env,
@@ -23,13 +23,12 @@ use headcode::{
 };
 use serde::Deserialize;
 
-const USAGE: &str = "usage: headcode [serve | migrate
+const USAGE: &str = "usage: headcode [serve | --migrate
                  | invite create <editor|admin> [label]
                  | member add <iss> <sub> <editor|admin> [label]
                  | schema <schema.json>
                  | seed <entries.json>
-                 | site <revalidate-url>   (secret from HEADCODE_REVALIDATE_SECRET or REVALIDATE_SECRET)
-                 | backup <dest.db>]";
+                 | site <revalidate-url>   (secret from HEADCODE_REVALIDATE_SECRET or REVALIDATE_SECRET)]";
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -41,12 +40,12 @@ async fn main() -> Result<()> {
     }
 
     let data_dir = PathBuf::from(env("MSTACK_DATA_DIR", "./data"));
-    let db = Db::open(&data_dir.join("headcode.db").to_string_lossy()).await?;
-    db.migrate(MIGRATIONS).await?;
+    let Some(db) = db::open(MIGRATIONS).await? else {
+        return Ok(());
+    };
 
     match args.as_slice() {
         [] | ["serve"] => serve(db, data_dir).await,
-        ["migrate"] => Ok(()),
         ["invite", "create", role] => create_invite(&db, role, "").await,
         ["invite", "create", role, label] => create_invite(&db, role, label).await,
         ["member", "add", iss, sub, role] => add_member(&db, iss, sub, role, "").await,
@@ -78,18 +77,14 @@ async fn main() -> Result<()> {
             let secret = std::env::var("HEADCODE_REVALIDATE_SECRET")
                 .or_else(|_| std::env::var("REVALIDATE_SECRET"))
                 .context("set HEADCODE_REVALIDATE_SECRET (same value as in the site's env)")?;
-            let conn = db.connect()?;
-            conn.execute(
-                "UPDATE settings SET revalidate_url = ?1, revalidate_secret = ?2 WHERE id = 1",
-                (*url, secret.as_str()),
+            sqlx::query(
+                "UPDATE settings SET revalidate_url = $1, revalidate_secret = $2 WHERE id = 1",
             )
+            .bind(*url)
+            .bind(secret)
+            .execute(&db)
             .await?;
             println!("site revalidation set to {url}");
-            Ok(())
-        }
-        ["backup", dest] => {
-            let bytes = db.backup_to(std::path::Path::new(dest)).await?;
-            println!("backup written to {dest} ({bytes} bytes)");
             Ok(())
         }
         _ => bail!(USAGE),
@@ -125,18 +120,24 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
     // `<data_dir>/bootstrap-invite.txt` — never to stdout/OTLP logs.
     let bootstrap_file = data_dir.join("bootstrap-invite.txt");
     {
-        let conn = db.connect()?;
-        if members::count_admins(&conn).await? > 0 {
+        let mut conn = db.begin().await?;
+        members::lock_members(&mut conn).await?;
+        if members::count_admins(&mut conn).await? > 0 {
             let _ = std::fs::remove_file(&bootstrap_file);
         } else {
-            let open_admin = members::list_open_invites(&conn)
+            let open_admin = members::list_open_invites(&mut conn)
                 .await?
                 .into_iter()
                 .any(|i| i.role == Role::Admin);
             if !open_admin {
-                let (info, token) =
-                    members::create_invite(&conn, Role::Admin, "Bootstrap admin", 24, "bootstrap")
-                        .await?;
+                let (info, token) = members::create_invite(
+                    &mut conn,
+                    Role::Admin,
+                    "Bootstrap admin",
+                    24,
+                    "bootstrap",
+                )
+                .await?;
                 write_secret_file(&bootstrap_file, &token)?;
                 tracing::info!(
                     invite_id = %info.id,
@@ -146,6 +147,7 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
                 );
             }
         }
+        conn.commit().await?;
     }
 
     if let (Ok(url), Ok(secret)) = (
@@ -154,10 +156,6 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
     ) && !url.is_empty()
     {
         events::spawn_worker(db.clone(), http.clone(), url, secret);
-    }
-
-    if let Some(backup_cfg) = db::BackupConfig::from_env(data_dir.join("backups"), "headcode") {
-        db.spawn_backup_worker(backup_cfg);
     }
 
     let mode = match env("MSTACK_SESSION_MODE", "stateless").as_str() {
@@ -203,14 +201,11 @@ async fn serve(db: Db, data_dir: PathBuf) -> Result<()> {
 async fn site_url(db: &Db, base_url: &str) -> Result<Option<String>> {
     let mut url = env("SITE_URL", "");
     if url.is_empty() {
-        let mut rows = db
-            .connect()?
-            .query("SELECT revalidate_url FROM settings WHERE id = 1", ())
-            .await?;
-        url = match rows.next().await? {
-            Some(row) => row.get::<Option<String>>(0)?,
-            None => None,
-        }
+        url = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT revalidate_url FROM settings WHERE id = 1",
+        )
+        .fetch_one(db)
+        .await?
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| env("HEADCODE_REVALIDATE_URL", ""));
     }
@@ -235,12 +230,15 @@ fn write_secret_file(path: &std::path::Path, content: &str) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, format!("{content}\n"))?;
+    let mut opts = std::fs::OpenOptions::new();
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
     }
+    use std::io::Write;
+    let mut file = opts.create(true).write(true).truncate(true).open(path)?;
+    writeln!(file, "{content}")?;
     Ok(())
 }
 
@@ -250,8 +248,8 @@ fn parse_role(raw: &str) -> Result<Role> {
 
 async fn create_invite(db: &Db, role: &str, label: &str) -> Result<()> {
     let role = parse_role(role)?;
-    let conn = db.connect()?;
-    let (info, token) = members::create_invite(&conn, role, label, 72, "cli").await?;
+    let mut conn = db.acquire().await?;
+    let (info, token) = members::create_invite(&mut conn, role, label, 72, "cli").await?;
     println!("{token}");
     let cms = env("HEADCODE_URL", &env("MSTACK_URL", "http://localhost:3080"));
     eprintln!(
@@ -265,8 +263,8 @@ async fn create_invite(db: &Db, role: &str, label: &str) -> Result<()> {
 
 async fn add_member(db: &Db, iss: &str, sub: &str, role: &str, label: &str) -> Result<()> {
     let role = parse_role(role)?;
-    let conn = db.connect()?;
-    members::upsert_member(&conn, iss, sub, role, label, "cli").await?;
+    let mut conn = db.acquire().await?;
+    members::upsert_member(&mut conn, iss, sub, role, label, "cli").await?;
     println!("{sub} ({iss}) is now {}", role.as_str());
     Ok(())
 }
@@ -278,8 +276,8 @@ struct Seed {
 }
 
 async fn seed(db: &Db, mut entries: Vec<Seed>) -> Result<usize> {
-    let conn = db.connect()?;
-    let schema = load_schema(&conn)
+    let mut conn = content_tx(db).await?;
+    let schema = load_schema(&mut conn)
         .await
         .map_err(|e| anyhow!("{}", e.message))?;
 
@@ -296,37 +294,20 @@ async fn seed(db: &Db, mut entries: Vec<Seed>) -> Result<usize> {
     }
 
     let now = Utc::now().to_rfc3339();
-    db::transaction(&conn, anyhow::Error::from, || async {
-        let mut added = 0;
-        for entry in &entries {
-            let mut rows = conn
-                .query(
-                    "SELECT 1 FROM entries WHERE slug = ?1 LIMIT 1",
-                    [entry.slug.as_str()],
-                )
-                .await?;
-            let exists = rows.next().await?.is_some();
-            drop(rows);
-            if exists {
-                continue;
-            }
-            let sections_str = serde_json::to_string(&entry.sections)?;
-            for version in ["draft", "live"] {
-                conn.execute(
-                    "INSERT INTO entries (version, slug, sections, updated_at, updated_by) \
-                     VALUES (?1, ?2, ?3, ?4, 'seed')",
-                    (
-                        version,
-                        entry.slug.as_str(),
-                        sections_str.as_str(),
-                        now.as_str(),
-                    ),
-                )
-                .await?;
-            }
-            added += 1;
-        }
-        Ok(added)
-    })
-    .await
+    let mut added = 0;
+    for entry in &entries {
+        let inserted = sqlx::query(
+            "INSERT INTO entries (version, slug, sections, updated_at, updated_by)
+             SELECT v, $1, $2, $3, 'seed' FROM (VALUES ('draft'), ('live')) AS versions(v)
+             WHERE NOT EXISTS (SELECT 1 FROM entries WHERE slug = $1)",
+        )
+        .bind(&entry.slug)
+        .bind(serde_json::to_string(&entry.sections)?)
+        .bind(&now)
+        .execute(&mut *conn)
+        .await?;
+        added += usize::from(inserted.rows_affected() != 0);
+    }
+    conn.commit().await?;
+    Ok(added)
 }

@@ -1,5 +1,5 @@
 //! Zero-PII structured MCP tool audit log (`target: "mstack::audit"`) and explicit role guard.
-//! Emits one flat JSON line per tool call to `stdout` (zero Turso write-lock, zero extra RAM).
+//! Emits one flat JSON line per tool call to `stdout`.
 //! Ship via Vector to OpenObserve (DataFusion/Parquet) or any SIEM without touching app code.
 //! Never logs emails, names, or raw argument payloads — only `(iss, sub, role, client_id)` and
 //! optional non-PII `target_id` + SHA-256 `args_hash`.
@@ -22,6 +22,7 @@ const TRACEPARENT_HEADER: &str = "traceparent";
 pub enum AccessKind {
     Read,
     Write,
+    #[allow(dead_code)] // Services without administrative tools.
     Admin,
 }
 
@@ -96,6 +97,9 @@ pub struct AuditEvent {
     pub timestamp: String,
     pub event_type: &'static str,
     pub trace_id: String,
+    pub span_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_span_id: Option<String>,
     pub actor_iss: String,
     pub actor_sub: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -115,17 +119,24 @@ pub struct AuditEvent {
     pub duration_ms: u64,
 }
 
-/// Extracts the 32-hex trace ID from a W3C `traceparent` header, or generates a fresh one.
+/// Return the trace ID for callers that do not need the upstream span.
+#[allow(dead_code)]
 pub fn trace_id_from_parts(parts: &Parts) -> String {
+    trace_context(parts).0
+}
+
+/// Caller-supplied correlation only. Never use these IDs for authorization.
+fn trace_context(parts: &Parts) -> (String, Option<String>) {
     parts
         .headers
         .get(TRACEPARENT_HEADER)
         .and_then(|v| v.to_str().ok())
         .and_then(parse_traceparent)
-        .unwrap_or_else(|| Uuid::new_v4().simple().to_string())
+        .map(|(trace, parent)| (trace, Some(parent)))
+        .unwrap_or_else(|| (Uuid::new_v4().simple().to_string(), None))
 }
 
-fn parse_traceparent(header: &str) -> Option<String> {
+fn parse_traceparent(header: &str) -> Option<(String, String)> {
     let mut segments = header.trim().split('-');
     let version = segments.next()?;
     let trace_id = segments.next()?;
@@ -155,7 +166,10 @@ fn parse_traceparent(header: &str) -> Option<String> {
     if flags.len() != 2 || !flags.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    Some(trace_id.to_ascii_lowercase())
+    Some((
+        trace_id.to_ascii_lowercase(),
+        parent_id.to_ascii_lowercase(),
+    ))
 }
 
 /// Computes a deterministic `sha256:<hex>` digest over canonical key-sorted JSON arguments.
@@ -179,6 +193,8 @@ pub fn emit(event: &AuditEvent) {
         event_id = %event.event_id,
         event_type = %event.event_type,
         trace_id = %event.trace_id,
+        span_id = %event.span_id,
+        parent_span_id = event.parent_span_id.as_deref(),
         actor_iss = %event.actor_iss,
         actor_sub = %event.actor_sub,
         actor_role = event.actor_role.as_deref(),
@@ -226,6 +242,7 @@ pub struct ToolCall {
     tool_name: &'static str,
     access_kind: AccessKind,
     trace_id: String,
+    parent_span_id: Option<String>,
     actor_iss: String,
     actor_sub: String,
     actor_role: Option<String>,
@@ -244,11 +261,13 @@ impl ToolCall {
         caller: &Caller,
         parts: &Parts,
     ) -> Self {
+        let (trace_id, parent_span_id) = trace_context(parts);
         Self {
             service,
             tool_name,
             access_kind,
-            trace_id: trace_id_from_parts(parts),
+            trace_id,
+            parent_span_id,
             actor_iss: caller.iss.clone(),
             actor_sub: caller.sub.clone(),
             actor_role: caller.role.clone(),
@@ -335,6 +354,8 @@ impl ToolCall {
             timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
             event_type: "mcp.tool.call",
             trace_id: self.trace_id.clone(),
+            span_id: format!("{:016x}", Uuid::new_v4().as_u64_pair().1),
+            parent_span_id: self.parent_span_id.clone(),
             actor_iss: self.actor_iss.clone(),
             actor_sub: self.actor_sub.clone(),
             actor_role: self.actor_role.clone(),

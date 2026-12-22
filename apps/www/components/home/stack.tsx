@@ -15,9 +15,8 @@ const pillars = [
         >
           mstack
         </a>{' '}
-        with embedded Turso (~8 MB RAM, ~14 ms boot). Secure, fast, and
-        scalable: run 100+ isolated internal MCP services on one small server,
-        with no Kubernetes and no Postgres cluster.
+        with SQLx and PostgreSQL. Each service has a separate schema and login.
+        Multiple sites can share one database server.
       </>
     ),
   },
@@ -35,7 +34,7 @@ const pillars = [
           rmcp
         </a>
         , the official Rust SDK for MCP (the protocol from Anthropic), using
-        modern MCP features including 23 typed tools and built-in Skills over
+        modern MCP features including 22 typed tools and built-in Skills over
         MCP served straight from the backend.
       </>
     ),
