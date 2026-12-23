@@ -740,7 +740,7 @@
           "name": "meta",
           "data": {
             "title": "Headcode CMS · Rust MCP CMS built on mstack",
-            "description": "Open-source, EU-compliant Rust MCP CMS built on mstack with embedded Turso, rmcp (Skills over MCP), OAuth 2.1 via Better Auth, and a plain Next.js frontend."
+            "description": "Headcode CMS combines a Rust MCP service, PostgreSQL 19 and a Next.js site. People and agents edit the same drafts."
           }
         },
         {
@@ -754,11 +754,11 @@
                 "label": "Built on mstack (Rust)"
               },
               {
-                "label": "EU-compliant · Own servers"
+                "label": "Self-hosted · PostgreSQL 19"
               }
             ],
             "title": "A *real* CMS on a Rust MCP core.",
-            "description": "Headcode turns your static website into a fast content platform powered by mstack: a secure, performant, scalable, and low-cost Rust MCP backend. Agents edit over MCP, your team in a simple admin. EU-compliant by design, running on European servers or your own hardware, with every component free and open source.",
+            "description": "Your team edits content in the browser. Agents work on the same drafts over MCP. Preview changes on your Next.js site before publishing. Each site has its own Rust service and PostgreSQL schema.",
             "primaryButton": {
               "title": "Get started",
               "url": "/docs",
@@ -798,7 +798,7 @@
             "visual": "rust",
             "tagline": "Built in Rust",
             "title": "A small core, *written in Rust*.",
-            "text": "Under the hood, Headcode runs as one Rust binary built on [mstack](https://github.com/markustripp/mstack) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the official Rust SDK for MCP, including Skills over MCP), with embedded Turso and OAuth 2.1 via Better Auth. It boots in ~14 ms in ~8 MB of RAM and validates every write against your schema.",
+            "text": "Under the hood, Headcode runs as one Rust binary built on [mstack](https://github.com/markustripp/mstack) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the official Rust SDK for MCP, including Skills over MCP), with PostgreSQL and OAuth 2.1 via Better Auth. It validates every write against your schema.",
             "cta": {
               "title": "Why I built mstack",
               "url": "/articles/why-mstack-is-single-tenant-rust",
@@ -814,9 +814,9 @@
             "theme": "theme-white",
             "imageSide": "right",
             "visual": "eu",
-            "tagline": "EU-compliant & self-hosted",
-            "title": "GDPR-ready by design. *Your* servers.",
-            "text": "Every component is free and permissively open source (MIT and Apache 2.0). Backends store no personal data (no emails or user profiles), isolate each site or service in its own Rust container and Turso file, and run on German Hetzner servers (~€6 a month) or your own on-premises hardware, with no US SaaS lock-in and no per-seat fees.",
+            "tagline": "Self-hosted in Europe",
+            "title": "Run Headcode on *your servers*.",
+            "text": "Each site has its own Rust container, PostgreSQL schema and login. The CMS identifies members by issuer and ID. Better Auth handles sign-in. Run both services on your own hardware or with a European host.",
             "cta": {
               "title": "Why it fits European companies",
               "url": "/articles/eu-gdpr-compliant-headcode-mstack",
@@ -838,7 +838,7 @@
         {
           "name": "llms-txt",
           "data": {
-            "content": "# Headcode CMS\n\n> Headcode CMS is an open-source, EU-compliant, single-tenant Rust MCP content platform built on mstack (embedded Turso, rmcp with Skills over MCP, Better Auth OAuth 2.1, no personal data stored in backends) paired with a plain Next.js frontend.\n\n## Summary\n\nHeadcode CMS lets agents draft structured content over MCP (23 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.\n\n## Public Read-Only Demo\n\n- Website: https://v4.headcodecms.com\n- Admin UI (read-only): https://v4.headcodecms.com/admin\n- MCP Server (OAuth 2.1, read-only for visitors): https://v4-api.headcodecms.com/mcp\n\n## Key Links\n\n- [Homepage](/?md): Overview of Headcode CMS and mstack.\n- [Articles](/articles?md): Technical essays and guides.\n- [Try the demo](/articles/try-the-demo?md): Setup commands for Claude Code, Codex, and OpenCode plus example MCP queries and expected responses.\n- [Install Headcode](/articles/install-headcode?md): Local quickstart and production deploy on Uncloud + Vercel.\n- [Documentation](/docs): Installation, MCP auth, publishing, and roles.\n- [Features](/features): Full feature overview.\n\n## Repositories\n\n- Headcode CMS: https://github.com/headcodecms/headcodecms\n- mstack (Rust MCP kit): https://github.com/markustripp/mstack"
+            "content": "# Headcode CMS\n\n> Headcode CMS serves one site per Rust MCP backend. Each site owns a schema in PostgreSQL 19 and a media volume. Better Auth uses a separate database. Next.js reads content over HTTP.\n\n## Summary\n\nHeadcode CMS lets agents draft structured content over MCP (22 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.\n\n## Public Read-Only Demo\n\n- Website: https://v4.headcodecms.com\n- Admin UI (read-only): https://v4.headcodecms.com/admin\n- MCP Server (OAuth 2.1, read-only for visitors): https://v4-api.headcodecms.com/mcp\n\n## Key Links\n\n- [Homepage](/?md): Overview of Headcode CMS and mstack.\n- [Articles](/articles?md): Technical essays and guides.\n- [Try the demo](/articles/try-the-demo?md): Setup commands for Claude Code, Codex, and OpenCode plus example MCP queries and expected responses.\n- [Install Headcode](/articles/install-headcode?md): Local quickstart and production deploy on Uncloud + Vercel.\n- [Documentation](/docs): Installation, MCP auth, publishing, and roles.\n- [Features](/features): Full feature overview.\n\n## Architecture\n\n- [mstack service and PostgreSQL](https://mstack.mext.at/diagrams/mstack.svg)\n- [Auth, Hub and app databases](https://mstack.mext.at/diagrams/mstack-hub.svg)\n\n## Repositories\n\n- Headcode CMS: https://github.com/headcodecms/headcodecms\n- mstack (Rust MCP kit): https://github.com/markustripp/mstack"
           }
         }
       ]

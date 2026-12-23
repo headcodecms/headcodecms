@@ -11,6 +11,8 @@ Version 4 is on `main`. Earlier releases are on [v3](https://github.com/headcode
 
 ## Architecture
 
+[View the mstack diagrams](https://mstack.mext.at/#architecture). Each deployment has one PostgreSQL 19 instance. Auth and Hub have dedicated databases. Each CMS site gets a schema in `apps` and separate logins for migrations and runtime.
+
 | Component | What it is |
 | --- | --- |
 | [`apps/backend`](apps/backend) | Rust MCP server with Axum, `rmcp 3.11.0`, `sqlx 0.9` on PostgreSQL 19, local `/data` media storage and a transactional event outbox. |
@@ -26,7 +28,7 @@ Use separate URLs for each service. Run migrations with the deployment login bef
 
 ## Upgrading an existing site
 
-1. Deploy the CMS image first. Its build bundles the editor. Set `HEADCODE_URL` to the public CMS origin and `SITE_URL` to the public website origin. If omitted, the website origin is inferred from the configured revalidation hook at startup.
+1. Back up the database and media. Run `headcode --migrate` from the new CMS image with the migration login, then start the CMS with its runtime login. This updates an existing PostgreSQL schema. Importing data from an older file-based installation is a separate step. Set `HEADCODE_URL` to the public CMS origin and `SITE_URL` to the public website origin. If omitted, the website origin is inferred from the configured revalidation hook at startup.
 2. Allow `<HEADCODE_URL>/mcp` on the auth service. The browser uses the first entry in `AUTH_ISSUERS`. The mstack PKCE client registers automatically. For a pre-registered public client, set `MSTACK_WEB_CLIENT_ID` with callback `<HEADCODE_URL>/auth/callback`. Use the default stateless MCP transport. The old Next.js OAuth client used a different callback.
 3. Run `pnpm schema` in each site and push its `headcode.schema.json` to the matching CMS with `schema_push`. This supplies ordered fields and new-entry templates for the shared editor. Existing entries stay intact. Skip seeding on upgrades.
 4. Check sign-in, a draft preview and the signed cache hook. Deploy the Next.js site with `HEADCODE_URL` and `HEADCODE_REVALIDATE_SECRET`. Existing bookmarks and invite links keep working. Users sign in on the CMS origin on their first visit.
@@ -40,13 +42,14 @@ pnpm install
 pnpm --dir apps/backend/web build
 ```
 
-Start a local PostgreSQL 19 container in Docker and set `DATABASE_URL` for both Auth (`pg`) and the CMS backend. Start the shared mstack auth service separately on `http://localhost:3081` with `http://localhost:3080/mcp` in `MCP_RESOURCES`. The Rust service reads `web/dist` by default. Before first use, run `headcode --migrate` using the deployment role first.
+Start PostgreSQL 19 in Docker. Run the [mstack Auth service](https://github.com/markustripp/mstack/tree/main/services/auth) separately on `http://localhost:3081` with its own `DATABASE_URL` and `http://localhost:3080/mcp` in `MCP_RESOURCES`. The Rust service reads `web/dist` by default.
 
-For a new local installation, initialize the database before starting the service. Run these commands from the repository root with `DATABASE_URL` set.
+For a new site, export the CMS runtime URL as `DATABASE_URL` and the migration URL as `CMS_MIGRATION_URL`. Run these commands from the repository root.
 
 ```bash
 pnpm --dir apps/base schema                 # writes headcode.schema.json and headcode.seed.json
 cd apps/backend
+DATABASE_URL="$CMS_MIGRATION_URL" cargo run -- --migrate
 cargo run -- schema ../base/headcode.schema.json
 cargo run -- seed ../base/headcode.seed.json
 cargo run -- invite create admin "Owner"    # open http://localhost:3080/admin?invite=<token>

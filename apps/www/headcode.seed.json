@@ -6,7 +6,7 @@
         "name": "meta",
         "data": {
           "title": "Headcode CMS · Rust MCP CMS built on mstack",
-          "description": "Open-source, EU-compliant Rust MCP CMS built on mstack with embedded Turso, rmcp (Skills over MCP), OAuth 2.1 via Better Auth, and a plain Next.js frontend."
+          "description": "Headcode CMS combines a Rust MCP service, PostgreSQL 19 and a Next.js site. People and agents edit the same drafts."
         }
       },
       {
@@ -20,11 +20,11 @@
               "label": "Built on mstack (Rust)"
             },
             {
-              "label": "EU-compliant · Own servers"
+              "label": "Self-hosted · PostgreSQL 19"
             }
           ],
           "title": "A *real* CMS on a Rust MCP core.",
-          "description": "Headcode turns your static website into a fast content platform powered by mstack: a secure, performant, scalable, and low-cost Rust MCP backend. Agents edit over MCP, your team in a simple admin. EU-compliant by design, running on European servers or your own hardware, with every component free and open source.",
+          "description": "Your team edits content in the browser. Agents work on the same drafts over MCP. Preview changes on your Next.js site before publishing. Each site has its own Rust service and PostgreSQL schema.",
           "primaryButton": {
             "title": "Get started",
             "url": "/docs",
@@ -64,7 +64,7 @@
           "visual": "rust",
           "tagline": "Built in Rust",
           "title": "A small core, *written in Rust*.",
-          "text": "Under the hood, Headcode runs as one Rust binary built on [mstack](https://github.com/markustripp/mstack) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the official Rust SDK for MCP, including Skills over MCP), with embedded Turso and OAuth 2.1 via Better Auth. It boots in ~14 ms in ~8 MB of RAM and validates every write against your schema.",
+          "text": "Under the hood, Headcode runs as one Rust binary built on [mstack](https://github.com/markustripp/mstack) and [rmcp](https://github.com/modelcontextprotocol/rust-sdk) (the official Rust SDK for MCP, including Skills over MCP), with PostgreSQL and OAuth 2.1 via Better Auth. It validates every write against your schema.",
           "cta": {
             "title": "Why I built mstack",
             "url": "/articles/why-mstack-is-single-tenant-rust",
@@ -80,9 +80,9 @@
           "theme": "theme-white",
           "imageSide": "right",
           "visual": "eu",
-          "tagline": "EU-compliant & self-hosted",
-          "title": "GDPR-ready by design. *Your* servers.",
-          "text": "Every component is free and permissively open source (MIT and Apache 2.0). Backends store no personal data (no emails or user profiles), isolate each site or service in its own Rust container and Turso file, and run on German Hetzner servers (~€6 a month) or your own on-premises hardware, with no US SaaS lock-in and no per-seat fees.",
+          "tagline": "Self-hosted in Europe",
+          "title": "Run Headcode on *your servers*.",
+          "text": "Each site has its own Rust container, PostgreSQL schema and login. The CMS identifies members by issuer and ID. Better Auth handles sign-in. Run both services on your own hardware or with a European host.",
           "cta": {
             "title": "Why it fits European companies",
             "url": "/articles/eu-gdpr-compliant-headcode-mstack",
@@ -99,7 +99,7 @@
       {
         "name": "llms-txt",
         "data": {
-          "content": "# Headcode CMS\n\n> Headcode CMS is an open-source, EU-compliant, single-tenant Rust MCP content platform built on mstack (embedded Turso, rmcp with Skills over MCP, Better Auth OAuth 2.1, no personal data stored in backends) paired with a plain Next.js frontend.\n\n## Summary\n\nHeadcode CMS lets agents draft structured content over MCP (23 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.\n\n## Public Read-Only Demo\n\n- Website: https://v4.headcodecms.com\n- Admin UI (read-only): https://v4.headcodecms.com/admin\n- MCP Server (OAuth 2.1, read-only for visitors): https://v4-api.headcodecms.com/mcp\n\n## Key Links\n\n- [Homepage](/?md): Overview of Headcode CMS and mstack.\n- [Articles](/articles?md): Technical essays and guides.\n- [Try the demo](/articles/try-the-demo?md): Setup commands for Claude Code, Codex, and OpenCode plus example MCP queries and expected responses.\n- [Install Headcode](/articles/install-headcode?md): Local quickstart and production deploy on Uncloud + Vercel.\n- [Documentation](/docs): Installation, MCP auth, publishing, and roles.\n- [Features](/features): Full feature overview.\n\n## Repositories\n\n- Headcode CMS: https://github.com/headcodecms/headcodecms\n- mstack (Rust MCP kit): https://github.com/markustripp/mstack"
+          "content": "# Headcode CMS\n\n> Headcode CMS serves one site per Rust MCP backend. Each site owns a schema in PostgreSQL 19 and a media volume. Better Auth uses a separate database. Next.js reads content over HTTP.\n\n## Summary\n\nHeadcode CMS lets agents draft structured content over MCP (22 tools + built-in editorial, publish, and admin skills) while humans review live previews and publish in a clean /admin UI. This website itself runs on Headcode CMS.\n\n## Public Read-Only Demo\n\n- Website: https://v4.headcodecms.com\n- Admin UI (read-only): https://v4.headcodecms.com/admin\n- MCP Server (OAuth 2.1, read-only for visitors): https://v4-api.headcodecms.com/mcp\n\n## Key Links\n\n- [Homepage](/?md): Overview of Headcode CMS and mstack.\n- [Articles](/articles?md): Technical essays and guides.\n- [Try the demo](/articles/try-the-demo?md): Setup commands for Claude Code, Codex, and OpenCode plus example MCP queries and expected responses.\n- [Install Headcode](/articles/install-headcode?md): Local quickstart and production deploy on Uncloud + Vercel.\n- [Documentation](/docs): Installation, MCP auth, publishing, and roles.\n- [Features](/features): Full feature overview.\n\n## Architecture\n\n- [mstack service and PostgreSQL](https://mstack.mext.at/diagrams/mstack.svg)\n- [Auth, Hub and app databases](https://mstack.mext.at/diagrams/mstack-hub.svg)\n\n## Repositories\n\n- Headcode CMS: https://github.com/headcodecms/headcodecms\n- mstack (Rust MCP kit): https://github.com/markustripp/mstack"
         }
       }
     ]
@@ -178,7 +178,7 @@
         "data": {
           "filename": "Expected MCP response · entry_get(slug: \"home\", version: \"live\")",
           "language": "json",
-          "code": "{\n  \"slug\": \"home\",\n  \"version\": \"live\",\n  \"sections\": [\n    {\n      \"name\": \"meta\",\n      \"data\": {\n        \"title\": \"Headcode CMS v4 - Agentic Web CMS\",\n        \"description\": \"Single-tenant Rust MCP CMS built on mstack...\"\n      }\n    },\n    {\n      \"name\": \"hero\",\n      \"data\": {\n        \"eyebrow\": \"Version 4 · Built on mstack\",\n        \"title\": \"Agentic Web CMS\",\n        \"primaryButton\": { \"title\": \"Getting Started\", \"url\": \"/docs\" },\n        \"secondaryButton\": { \"title\": \"Open Admin\", \"url\": \"/admin\" }\n      }\n    },\n    {\n      \"name\": \"logos\",\n      \"data\": {\n        \"eyebrow\": \"Built with\",\n        \"items\": [\"Rust\", \"Turso\", \"MCP\", \"Next.js\", \"Vercel\", \"shadcn/ui\"]\n      }\n    }\n    // ...5 image-text feature rows + 1 rich text section\n  ]\n}"
+          "code": "{\n  \"slug\": \"home\",\n  \"version\": \"live\",\n  \"sections\": [\n    {\n      \"name\": \"meta\",\n      \"data\": {\n        \"title\": \"Headcode CMS v4 - Agentic Web CMS\",\n        \"description\": \"Single-tenant Rust MCP CMS built on mstack...\"\n      }\n    },\n    {\n      \"name\": \"hero\",\n      \"data\": {\n        \"eyebrow\": \"Version 4 · Built on mstack\",\n        \"title\": \"Agentic Web CMS\",\n        \"primaryButton\": { \"title\": \"Getting Started\", \"url\": \"/docs\" },\n        \"secondaryButton\": { \"title\": \"Open Admin\", \"url\": \"/admin\" }\n      }\n    },\n    {\n      \"name\": \"logos\",\n      \"data\": {\n        \"eyebrow\": \"Built with\",\n        \"items\": [\"Rust\", \"PostgreSQL\", \"MCP\", \"Next.js\", \"Vercel\", \"shadcn/ui\"]\n      }\n    }\n    // ...5 image-text feature rows + 1 rich text section\n  ]\n}"
         }
       },
       {
@@ -198,7 +198,7 @@
       {
         "name": "text",
         "data": {
-          "content": "### Query 4: Try to change or delete something (access control in action)\n\n**Prompt:** *\"Delete the pricing page in Headcode.\"*  \n**Tool call:** `entry_delete({ \"slug\": \"pricing\", \"version\": \"draft\" })`\n\nGo ahead and try it. Your signed-in account has no member role on the demo, so your agent inherits the exact same read-only boundary. The Rust backend rejects the call before touching Turso:"
+          "content": "### Query 4: Try to change or delete something (access control in action)\n\n**Prompt:** *\"Delete the pricing page in Headcode.\"*  \n**Tool call:** `entry_delete({ \"slug\": \"pricing\", \"version\": \"draft\" })`\n\nGo ahead and try it. Your signed-in account has no member role on the demo, so your agent inherits the exact same read-only boundary. The Rust backend rejects the request before changing any content:"
         }
       },
       {
@@ -224,10 +224,10 @@
         "name": "article-meta",
         "data": {
           "title": "Install Headcode CMS in five minutes",
-          "description": "Run the single-tenant Rust MCP backend with embedded Turso and the plain Next.js starter locally, connect your AI over OAuth 2.1, and deploy to Uncloud + Vercel.",
+          "description": "Run the single-tenant Rust MCP backend with PostgreSQL and the plain Next.js starter locally, connect your AI over OAuth 2.1, and deploy to Uncloud + Vercel.",
           "headline": "Install Headcode in *five minutes*",
-          "excerpt": "No Docker, no Postgres cluster, no cloud account required to start. Clone the repo, boot the Rust backend and Next.js site locally, seed the schema, and deploy to a €4 ARM server + Vercel when ready.",
-          "summary": "Step-by-step installation guide for Headcode CMS: local development with embedded Turso, JSON Schema export and zero-PII admin invites, MCP client setup, and production deployment on Uncloud + Vercel.",
+          "excerpt": "Use a local PostgreSQL instance and Better Auth. Seed the site, run the editor and Next.js, then deploy when ready.",
+          "summary": "Step-by-step installation guide for Headcode CMS: local development with PostgreSQL, JSON Schema export and zero-PII admin invites, MCP client setup, and production deployment on Uncloud + Vercel.",
           "cover": "Install *Headcode*",
           "tag": "headcode",
           "author": "markus-tripp",
@@ -239,29 +239,29 @@
       {
         "name": "text",
         "data": {
-          "content": "Headcode CMS has two application deployments and uses a shared auth service.\n\n1. **`apps/backend`** runs the Rust MCP server, embedded Turso and the Vite editor at `/admin` in one [mstack](https://github.com/markustripp/mstack) container.\n2. **`apps/base`** (or your own site like `apps/www`) renders the public website and the draft preview in Next.js. It defines sections in `headcode/sections.ts` and refreshes the cache through a signed hook.\n\n## Prerequisites\n\n- **Node.js** + **pnpm** for the Next.js site\n- **Rust** (`rustup`) for the single-tenant backend\n\n## 1. Clone and run locally\n\nClone `main` and start both the Rust backend (`:3080`) and the Next.js starter (`:3082`):"
+          "content": "Headcode CMS has two application deployments and uses a shared auth service.\n\n1. **`apps/backend`** connects to PostgreSQL and serves the Rust MCP endpoint and the Vite editor at `/admin` in one [mstack](https://github.com/markustripp/mstack) container.\n2. **`apps/base`** (or your own site like `apps/www`) renders the public website and the draft preview in Next.js. It defines sections in `headcode/sections.ts` and refreshes the cache through a signed hook.\n\n## Prerequisites\n\n- **Node.js** + **pnpm** for the Next.js site\n- **PostgreSQL 19** with a writable schema for the CMS and a separate database for Auth\n- **Rust** (`rustup`) for the single-tenant backend\n\n## 1. Clone and run locally\n\nMigrate the Auth database with `node server.mjs --migrate` and start mstack Auth on `localhost:3081` with its own database. In a separate terminal, export the CMS connection as `DATABASE_URL`. Run the following tabs in order. Enable MSTACK_ALLOW_DDL only for local development."
         }
       },
       {
         "name": "snippet",
         "data": {
           "title": "Start Headcode CMS locally",
-          "description": "Runs the Rust MCP backend on localhost:3080 (with embedded Turso) and the Next.js starter on localhost:3082.",
+          "description": "Runs the Rust MCP backend on localhost:3080 (with PostgreSQL) and the Next.js starter on localhost:3082.",
           "tabs": [
             {
               "value": "dev",
-              "label": "Clone & dev",
-              "command": "git clone https://github.com/headcodecms/headcodecms.git\ncd headcodecms\npnpm install\npnpm dev"
+              "label": "Clone & install",
+              "command": "git clone https://github.com/headcodecms/headcodecms.git\ncd headcodecms\npnpm install\npnpm --dir apps/backend/web build"
             },
             {
               "value": "bootstrap",
               "label": "Schema, seed & invite",
-              "command": "pnpm --dir apps/base schema\ncd apps/backend\ncargo run -- schema ../base/headcode.schema.json\ncargo run -- seed ../base/headcode.seed.json\ncargo run -- invite create admin \"Owner\""
+              "command": "pnpm --dir apps/base schema\ncd apps/backend\ncargo run -- --migrate\nexport MSTACK_ALLOW_DDL=1\ncargo run -- schema ../base/headcode.schema.json\ncargo run -- seed ../base/headcode.seed.json\ncargo run -- invite create admin \"Owner\"\ncd ../.."
             },
             {
               "value": "revalidate",
               "label": "Signed revalidation",
-              "command": "echo \"HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)\" >> apps/base/.env.local\ncd apps/backend\nHEADCODE_REVALIDATE_SECRET=\"$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)\" \\\n  cargo run -- site http://localhost:3082/api/revalidate"
+              "command": "echo \"HEADCODE_REVALIDATE_SECRET=$(openssl rand -hex 32)\" >> apps/base/.env.local\ncd apps/backend\nHEADCODE_REVALIDATE_SECRET=\"$(grep ^HEADCODE_REVALIDATE_SECRET= ../base/.env.local | cut -d= -f2)\" \\\n  cargo run -- site http://localhost:3082/api/revalidate\ncd ../..\npnpm dev"
             }
           ]
         }
@@ -299,14 +299,14 @@
       {
         "name": "text",
         "data": {
-          "content": "Once authenticated, your agent has access to all **23 MCP tools** (`schema_get`, `entries_list`, `entry_get`, `entry_update`, `publish`, `preview_link`, `rollback`, `invite_create`, `backup_snapshot`, and more) plus the **3 shipped MCP skills** (`editorial`, `publish`, `admin`).\n\n## 4. Deploy to production (Uncloud + Vercel)\n\nOur recommended production setup keeps operations tiny and bills predictable:\n\n- **Backend + shared Better Auth:** one €4/month ARM64 VPS (for example Hetzner `cax11`) running [Uncloud](https://uncloud.run). Uncloud handles Caddy HTTPS and WireGuard networking in ~70 MiB of RAM; Headcode itself uses ~8 MiB.\n- **Frontend:** deploy `apps/base` (or your custom site app) to **Vercel**. Live pages read from `HEADCODE_URL/live` with Next.js `'use cache'`, images load from `HEADCODE_URL/media/**` via Vercel Image Optimization, and every publish fires an HMAC-signed `POST /api/revalidate`."
+          "content": "The server exposes **22 MCP tools** subject to your role (`schema_get`, `entries_list`, `entry_get`, `entry_update`, `publish`, `preview_link`, `rollback`, `invite_create`, and more) plus the **3 shipped MCP skills** (`editorial`, `publish`, `admin`).\n\n## 4. Deploy to production (Uncloud + Vercel)\n\nOur recommended production setup keeps operations tiny and bills predictable:\n\n- **Backend + shared Better Auth:** run both services on [Uncloud](https://uncloud.run) with separate PostgreSQL credentials. Back up the database and uploaded media together.\n- **Frontend:** deploy `apps/base` (or your custom site app) to **Vercel**. Live pages read from `HEADCODE_URL/live` with Next.js `'use cache'`, images load from `HEADCODE_URL/media/**` via Vercel Image Optimization, and every publish fires an HMAC-signed `POST /api/revalidate`."
         }
       },
       {
         "name": "snippet",
         "data": {
           "title": "Deploy the backend container",
-          "description": "Use the bundled auth profile for a standalone single-site setup, or omit it to share one mstack-auth service across your cluster.",
+          "description": "Configure PostgreSQL, migrate the CMS and Auth databases, then deploy with bundled or shared Auth.",
           "tabs": [
             {
               "value": "uncloud",
@@ -367,23 +367,42 @@
       {
         "name": "article-meta",
         "data": {
-          "title": "One binary, one database file, 8 MB of RAM: why I built mstack",
-          "description": "Why Headcode v4 dropped shared Postgres clusters for single-tenant Rust MCP services with embedded Turso, copy-own-adapt modules, and Uncloud.",
-          "headline": "One binary, one *database* file, 8 MB of RAM",
-          "excerpt": "Why Headcode v4 dropped shared Postgres clusters for single-tenant Rust MCP services with embedded Turso, copy-own-adapt modules, and Uncloud.",
-          "summary": "Headcode CMS v4 moved onto mstack: a single-tenant Rust MCP stack using rmcp, embedded Turso, zero-PII Better Auth, and Uncloud. Services boot in ~14 ms, idle at ~7–8 MiB of RAM, and let one €4 ARM server host 100+ isolated internal MCP backends.",
+          "title": "One service per site, one PostgreSQL instance per environment",
+          "description": "How Headcode keeps sites independent with Rust services, dedicated PostgreSQL schemas and separate logins.",
+          "headline": "One service per site, one *PostgreSQL* instance per environment",
+          "excerpt": "Each Headcode site owns its content, migrations and access rules. The sites share the work of running PostgreSQL.",
+          "summary": "How mstack separates application data, deploys schema changes and restores a single site from a shared PostgreSQL instance.",
           "cover": "Inside *mstack*",
           "tag": "mstack",
           "author": "markus-tripp",
           "publishedAt": 1795780800000,
-          "readingTime": "7",
+          "readingTime": "3",
           "featured": false
         }
       },
       {
         "name": "text",
         "data": {
-          "content": "When I built version 3 of Headcode CMS, I followed the architecture almost every SaaS engineer reaches for by default: one multi-tenant Rust backend sitting in front of a shared Postgres database, every route scoped with `/p/<project>/mcp`, every query filtered by a project ID. It worked. It also carried weight I kept questioning.\n\nFor version 4, I stripped the stack down to the simplest thing that could possibly scale — and extracted the foundation into [mstack](https://github.com/markustripp/mstack), an open-source Rust MCP kit. One binary, one embedded Turso database file, roughly 8 MB of RAM, and a ~14 ms boot time. Here is why single-tenant beats shared clusters for agent backends.\n\n## The hidden tax of multi-tenant MCP servers\n\nA shared Postgres cluster sounds neat on paper until you operate real internal services for companies and agencies:\n\n- **Blast radius in every query.** Forget one `WHERE project_id = ?` clause and tenant A reads tenant B's data. When AI agents generate queries and call tools all day, structural isolation beats discipline.\n- **Network hops and cold starts.** Even a fast Rust function waits on database handshakes and region latency. In our v3 tests, putting functions in one region and Postgres in another pushed a single MCP call to around a second.\n- **Heavy orchestration overhead.** Kubernetes or full PaaS stacks easily burn 1–2 GB of RAM before your first service answers a single request.\n\nMost internal MCP services — a CMS, a supplier lookup tool, an invoicing bridge, a reporting service — do not have 100 tables or 100 million rows. Treating every one of them like a hyperscale multi-tenant cluster is classic over-engineering.\n\n## What single-tenant on mstack looks like\n\nIn `mstack`, every service or website gets its own tiny container and its own embedded `turso 0.9` database file — the Rust rewrite of SQLite with MVCC (`BEGIN CONCURRENT`) and online `VACUUM INTO` snapshots. There is no `tenant_id`, no `project_id`, and no external database cluster to wire up. Routes are simply `/mcp` and `/health`.\n\nWhat that delivers in production:\n\n- **~14 ms startup**, including running schema migrations.\n- **~7–8 MiB of RAM** per running service.\n- **~70 MiB total overhead** for Uncloud (Caddy HTTPS + WireGuard mesh) on the host.\n- **100+ isolated internal MCP services** comfortably fitting on a single €4 ARM64 server.\n\nBackups stop being cluster surgery: run an online `VACUUM INTO` snapshot and push the encrypted file with `restic` to S3. Need to move a busy service to a bigger server? Move one container and one `.db` file across the Uncloud WireGuard mesh with zero DNS propagation wait.\n\n## Copy, own, adapt — the shadcn/ui model for backends\n\nI do not want `mstack` to become a black-box framework crate that traps you behind clever traits and macros. I prefer the philosophy popularized by `shadcn/ui`: plain, readable code you own directly in your repository.\n\n`mstack` ships small Rust modules in a registry (`mcp.rs`, `auth.rs`, `db.rs`, `events.rs`, `members.rs`, `skills.rs`, `storage.rs`). When your coding agent scaffolds a new service, it copies those files straight into `src/kit/` and records their versions in `mstack.json`.\n\n- Plain functions and structs — add a trait only when a second implementation exists.\n- No repository abstraction layer; SQL sits right next to the handler that uses it.\n- No `unwrap()` or `expect()` on request paths.\n- Built on `rmcp 3.11`, the official Rust SDK for MCP, including built-in MCP Skills (`skills-fs`) with SHA-256 verification.\n\nBecause coding agents can read every line of `src/kit/` without digging into hidden crates, they debug faster and over-engineer far less.\n\n## Zero-PII auth and a clean workflow boundary\n\nAuthentication stays out of the individual services. One shared Better Auth instance (`services/auth`) handles magic links, OAuth 2.1, dynamic client registration, and SSO when needed. Every `mstack` service verifies short-lived RFC 9068 JWTs via multi-issuer JWKS and stores only the opaque `sub` ID — never email addresses or user profiles.\n\nWe also drew a hard boundary for background work: deterministic, service-local jobs (bulk imports, exports, backups, re-indexing) belong inside the MCP service as **MCP Tasks** backed by its own Turso database. Cross-service or LLM-driven workflows belong outside, in the calling agent or orchestrator, triggered via HMAC-signed webhooks from the service's transactional outbox table.\n\n> Always pick the simplest architecture that scales. One binary and one database file per service eliminate whole categories of operational and security failure.\n\n## The honest trade-offs\n\nSingle-tenant embedded databases are not magic. They make two explicit trade-offs:\n\n- **1–2 seconds of container swap on deploys.** A single-writer embedded DB uses stop-first restarts (`SIGTERM` + ~14 ms boot). For cached frontends like Next.js, visitors never notice; for hard zero-millisecond write streams, you would pick a different database.\n- **Not for massive single-service datasets.** If one service genuinely needs 100+ tables, 100 million rows, or Postgres-specific extensions, use Postgres. For the other 90% of internal MCP backends, an embedded file wins on speed, isolation, and cost.\n\n---\n\nHeadcode CMS is the first full production app built on `mstack`. Explore the [mstack repository on GitHub](https://github.com/markustripp/mstack) or follow [Install Headcode in five minutes](/articles/install-headcode)."
+          "content": "*Updated 23 December 2026 for PostgreSQL 19.*\n\nWhen I moved Headcode to one Rust service per website, I wanted to be able to change one site without coordinating a release across every other site. That still matters. What changed is how we store the data.\n\nThe first version used an embedded database per service. We now run PostgreSQL once per environment. That gives the operator one place to manage database access, monitor queries and test restores. Each site still has its own service, content model and release schedule.\n\n## What one site owns\n\nThe Rust service serves the editor and exposes the same content operations over MCP. A browser and an AI assistant can work on the same draft. The public Next.js site reads published content over HTTP. It has no database credentials."
+        }
+      },
+      {
+        "name": "image",
+        "data": {
+          "image": {
+            "src": "https://mstack.mext.at/diagrams/mstack.svg",
+            "width": 1084,
+            "height": 614,
+            "alt": "Rust service and PostgreSQL 19"
+          },
+          "alt": "An MCP service combines the web interface and business logic. PostgreSQL runs separately.",
+          "caption": "One service per site. The service connects to its own schema in PostgreSQL."
+        }
+      },
+      {
+        "name": "text",
+        "data": {
+          "content": "## Three databases in one environment\n\n- **auth** holds accounts and sessions for Better Auth.\n- **hub** holds the catalog, role bundles and access requests.\n- **apps** holds a separate schema for each application. For example, two websites can each have an entries table without sharing content.\n\nA schema gives tables a namespace. Permissions on the schema and tables enforce the boundary. When we deploy a site, a migration login applies schema changes. The running service uses a separate login with limited rights. A second site gets its own pair of logins.\n\nThe Hub helps people find a service and connect to it. The client calls the service directly. Headcode checks membership for the requested site before it accepts an edit.\n\n## What happens when we publish?\n\nHeadcode validates the draft against the site schema, saves a snapshot of the previous live content and queues a signed cache refresh. If the website is unavailable, the pending refresh survives a restart. Uploaded images live on a separate volume.\n\n## What we have to manage\n\nA shared instance also means shared CPU, storage and maintenance windows. Each Rust process defaults to two database connections. Fifty services with two replicas each could request 200 connections before counting Auth, the Hub or maintenance jobs. That is a connection budget, not a capacity measurement.\n\nFor an editorial mistake, use the publishing snapshot. For a database failure, restore the database backup in an isolated environment, verify the site schema and recover the matching media files. Check a known page and an editor login before switching traffic.\n\n[View the architecture diagrams](https://mstack.mext.at/#architecture) or [read the mstack source](https://github.com/markustripp/mstack)."
         }
       }
     ]
@@ -437,7 +456,7 @@
       {
         "name": "text",
         "data": {
-          "content": "For twenty years, I helped publishers and brands choose and customize content platforms. The question was always *which* CMS. Nobody asked *whether*. A website without a CMS meant a developer for every comma.\n\nAI changed that. A coding agent edits a website as easily as it builds one. So today there are three honest answers, not one: no CMS, a simple CMS, or an enterprise platform. Here is how I tell them apart.\n\n## No CMS: the agent maintains the site\n\nYou prompted your website, and you keep prompting it. A new opening time, a new project in the portfolio, a price change: you ask your coding agent, it changes the code, and the change is deployed. The content lives in the code, and that is fine.\n\nThis works well when:\n\n- one person changes the site, and that person works with a coding agent anyway\n- content changes a few times a month, not every day\n- a landing page, a portfolio, an event or a personal site, not a publication\n\nDon't add a CMS just because websites used to have one. Fewer moving parts means fewer things that break.\n\n## A simple CMS: when more people and agents edit\n\nThe signs that you have outgrown \"no CMS\" are easy to spot:\n\n- Someone on your team should change text, and they don't use a coding agent.\n- Every typo fix is a commit and a deploy, and after a few weeks nobody knows which version is live.\n- You want to look at changes before visitors do, or send a preview to a client.\n- Several agents and people edit at the same time.\n- You publish articles every week, with images, authors and search descriptions.\n\nThis is where Headcode fits. Content leaves the code and goes into an embedded Turso database, with typed sections defined in your repo. Your team edits in a small admin, your agents edit the same draft over MCP, and you publish once. Pages, articles, images, SEO, a few editors. No more, on purpose.\n\nHeadcode runs on the stack you already own: plain Next.js for the site, one single-tenant Rust binary on `mstack` underneath. It is MIT open source and runs on your laptop, on Uncloud + Vercel, or 100% self-hosted.\n\n> Pick the simplest setup that solves the problem. You can always add more later. Taking complexity out again is much harder.\n\n## An enterprise platform: when the organization is the hard part\n\nI built these platforms for most of my career, and they are worth their price when you need them. You need one when the content is not the hard part, but the organization around it:\n\n- approval chains with legal, brand and regional teams\n- dozens of editors, many languages and translation workflows\n- content that also goes to print, apps and partner channels\n- a hundred integrations into commerce, CRM and marketing tools\n- audits, compliance and contracts with service levels\n\nIf that sounds like your company, a simple CMS will frustrate you within months. Talk to people who build enterprise platforms. I'm happy to tell you if you are one of them.\n\n## Three questions to decide\n\n1. **Who changes the content?** Only you with your agent: no CMS. A small team and its agents: a simple CMS. Departments with their own rules: enterprise.\n2. **How often?** A few times a month is fine in code. Every week, with people who are not developers, needs a draft and a publish button.\n3. **What happens if a wrong change goes live?** If the answer is \"I fix it in a minute\", keep it simple. If the answer is \"a lawyer calls\", you need approvals.\n\n---\n\nMost websites I see today are in the first two groups. If yours has just moved from the first to the second, [install Headcode in five minutes](/articles/install-headcode) or explore the [features](/features)."
+          "content": "For twenty years, I helped publishers and brands choose and customize content platforms. The question was always *which* CMS. Nobody asked *whether*. A website without a CMS meant a developer for every comma.\n\nAI changed that. A coding agent edits a website as easily as it builds one. So today there are three honest answers, not one: no CMS, a simple CMS, or an enterprise platform. Here is how I tell them apart.\n\n## No CMS: the agent maintains the site\n\nYou prompted your website, and you keep prompting it. A new opening time, a new project in the portfolio, a price change: you ask your coding agent, it changes the code, and the change is deployed. The content lives in the code, and that is fine.\n\nThis works well when:\n\n- one person changes the site, and that person works with a coding agent anyway\n- content changes a few times a month, not every day\n- a landing page, a portfolio, an event or a personal site, not a publication\n\nDon't add a CMS just because websites used to have one. Fewer moving parts means fewer things that break.\n\n## A simple CMS: when more people and agents edit\n\nThe signs that you have outgrown \"no CMS\" are easy to spot:\n\n- Someone on your team should change text, and they don't use a coding agent.\n- Every typo fix is a commit and a deploy, and after a few weeks nobody knows which version is live.\n- You want to look at changes before visitors do, or send a preview to a client.\n- Several agents and people edit at the same time.\n- You publish articles every week, with images, authors and search descriptions.\n\nThis is where Headcode fits. Content leaves the code and goes into a dedicated PostgreSQL schema, with typed sections defined in your repo. Your team edits in a small admin, your agents edit the same draft over MCP, and you publish once. Pages, articles, images, SEO, a few editors. No more, on purpose.\n\nHeadcode runs on the stack you already own: plain Next.js for the site, one single-tenant Rust binary on `mstack` underneath. It is MIT open source and runs on your laptop, on Uncloud + Vercel, or 100% self-hosted.\n\n> Pick the simplest setup that solves the problem. You can always add more later. Taking complexity out again is much harder.\n\n## An enterprise platform: when the organization is the hard part\n\nI built these platforms for most of my career, and they are worth their price when you need them. You need one when the content is not the hard part, but the organization around it:\n\n- approval chains with legal, brand and regional teams\n- dozens of editors, many languages and translation workflows\n- content that also goes to print, apps and partner channels\n- a hundred integrations into commerce, CRM and marketing tools\n- audits, compliance and contracts with service levels\n\nIf that sounds like your company, a simple CMS will frustrate you within months. Talk to people who build enterprise platforms. I'm happy to tell you if you are one of them.\n\n## Three questions to decide\n\n1. **Who changes the content?** Only you with your agent: no CMS. A small team and its agents: a simple CMS. Departments with their own rules: enterprise.\n2. **How often?** A few times a month is fine in code. Every week, with people who are not developers, needs a draft and a publish button.\n3. **What happens if a wrong change goes live?** If the answer is \"I fix it in a minute\", keep it simple. If the answer is \"a lawyer calls\", you need approvals.\n\n---\n\nMost websites I see today are in the first two groups. If yours has just moved from the first to the second, [install Headcode locally](/articles/install-headcode) or explore the [features](/features)."
         }
       }
     ]
