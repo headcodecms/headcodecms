@@ -14,7 +14,7 @@ http = "1.5.0"
 jsonschema = { version = "0.61.2", default-features = false }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
-rmcp = { version = "=3.11.0", features = ["server", "skills-fs", "elicitation", "transport-streamable-http-server"] }
+rmcp = { version = "=3.16.0", features = ["server", "skills-fs", "elicitation", "transport-streamable-http-server"] }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
