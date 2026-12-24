@@ -77,6 +77,8 @@ Run `node apps/backend/scripts/smoke.mjs https://cms.example.com/mcp` from the r
 
 See [`skills/headcode-init/SKILL.md`](skills/headcode-init/SKILL.md) and [`compose.yaml`](compose.yaml).
 
+[Daily checks](.github/workflows/security.yml) scan lockfiles and the published CMS image and compare copied modules with mstack. Review weekly Dependabot PRs and apply registry fixes with `mstack-sync`.
+
 ## Ecosystem
 
 - **[headcodecms.com](https://headcodecms.com)** · Documentation, features, and live demo

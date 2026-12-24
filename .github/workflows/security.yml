@@ -1,0 +1,36 @@
+name: Security
+on:
+  schedule:
+    - cron: "29 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check lockfiles
+        run: bash .github/scan.sh
+      - name: Check copied modules
+        if: ${{ !cancelled() }}
+        run: |
+          git clone --depth 1 --branch main https://github.com/markustripp/mstack.git "$RUNNER_TEMP/registry"
+          git -C "$RUNNER_TEMP/registry" rev-parse HEAD
+          python3 .github/check-kit.py "$RUNNER_TEMP/registry" apps/backend
+      - name: Check published ARM64 image
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/headcodecms/headcode:${{ github.sha }}
+        run: |
+          config=$(mktemp -d)
+          trap 'rm -rf "$config"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker --config "$config" login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          docker --config "$config" pull --platform linux/arm64 "$IMAGE"
+          bash .github/scan.sh "$IMAGE"
