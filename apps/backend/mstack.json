@@ -3,7 +3,7 @@
   "source": "markustripp/mstack",
   "version": "0.2.0",
   "modules": {
-    "core": "0.3.3",
+    "core": "0.4.0",
     "auth": "0.2.0",
     "db-postgres": "0.1.0",
     "events": "0.2.0",

@@ -2,13 +2,17 @@
 //! Emits one flat JSON line per tool call to `stdout`.
 //! Ship via Vector to OpenObserve (DataFusion/Parquet) or any SIEM without touching app code.
 //! Never logs emails, names, or raw argument payloads — only `(iss, sub, role, client_id)` and
-//! optional non-PII `target_id` + SHA-256 `args_hash`.
+//! optional IDs, allowlisted content version and SHA-256 argument fingerprint.
 
 use std::{fmt::Write as _, future::Future, time::Instant};
 
 use chrono::{SecondsFormat, Utc};
 use http::request::Parts;
-use rmcp::{ErrorData, model::ErrorCode};
+use rmcp::{
+    ErrorData,
+    handler::server::common::{AsRequestContext, Extension, FromContextPart},
+    model::{ErrorCode, RequestMetaObject},
+};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -16,6 +20,41 @@ use uuid::Uuid;
 use crate::kit::auth::Caller;
 
 const TRACEPARENT_HEADER: &str = "traceparent";
+
+/// Extract only typed correlation hints from this MCP request, never the full metadata.
+#[derive(Clone)]
+pub struct AuditParts(pub Parts);
+
+#[derive(Clone)]
+struct Correlation {
+    trace: Option<(String, String)>,
+    case_id: Option<Uuid>,
+    thread_id: Option<Uuid>,
+}
+
+impl Correlation {
+    fn from_meta(meta: &RequestMetaObject) -> Self {
+        let id = |key: &str| {
+            let value = Uuid::parse_str(meta.get(key)?.as_str()?).ok()?;
+            (!value.is_nil()).then_some(value)
+        };
+        Self {
+            trace: meta.get_traceparent().and_then(parse_traceparent),
+            case_id: id("at.mext.mstack/caseId"),
+            thread_id: id("threadId"),
+        }
+    }
+}
+
+impl<C: AsRequestContext> FromContextPart<C> for AuditParts {
+    fn from_context_part(context: &mut C) -> Result<Self, ErrorData> {
+        let Extension(mut parts) = Extension::<Parts>::from_context_part(context)?;
+        parts
+            .extensions
+            .insert(Correlation::from_meta(&context.as_request_context().meta));
+        Ok(Self(parts))
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -100,6 +139,12 @@ pub struct AuditEvent {
     pub span_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_span_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub case_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversation_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_version: Option<&'static str>,
     pub actor_iss: String,
     pub actor_sub: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,6 +172,13 @@ pub fn trace_id_from_parts(parts: &Parts) -> String {
 
 /// Caller-supplied correlation only. Never use these IDs for authorization.
 fn trace_context(parts: &Parts) -> (String, Option<String>) {
+    if let Some((trace, parent)) = parts
+        .extensions
+        .get::<Correlation>()
+        .and_then(|c| c.trace.as_ref())
+    {
+        return (trace.clone(), Some(parent.clone()));
+    }
     parts
         .headers
         .get(TRACEPARENT_HEADER)
@@ -195,6 +247,9 @@ pub fn emit(event: &AuditEvent) {
         trace_id = %event.trace_id,
         span_id = %event.span_id,
         parent_span_id = event.parent_span_id.as_deref(),
+        case_id = event.case_id.as_deref(),
+        conversation_id = event.conversation_id.as_deref(),
+        content_version = event.content_version,
         actor_iss = %event.actor_iss,
         actor_sub = %event.actor_sub,
         actor_role = event.actor_role.as_deref(),
@@ -243,6 +298,9 @@ pub struct ToolCall {
     access_kind: AccessKind,
     trace_id: String,
     parent_span_id: Option<String>,
+    case_id: Option<String>,
+    conversation_id: Option<String>,
+    content_version: Option<&'static str>,
     actor_iss: String,
     actor_sub: String,
     actor_role: Option<String>,
@@ -261,6 +319,10 @@ impl ToolCall {
         caller: &Caller,
         parts: &Parts,
     ) -> Self {
+        let context = parts.extensions.get::<Correlation>();
+        let conversation_id = context.and_then(|c| c.thread_id).and_then(|id| {
+            args_hash(&(&caller.iss, &caller.sub, &caller.client_id, id.to_string()))
+        });
         let (trace_id, parent_span_id) = trace_context(parts);
         Self {
             service,
@@ -268,6 +330,9 @@ impl ToolCall {
             access_kind,
             trace_id,
             parent_span_id,
+            case_id: context.and_then(|c| c.case_id).map(|id| id.to_string()),
+            conversation_id,
+            content_version: None,
             actor_iss: caller.iss.clone(),
             actor_sub: caller.sub.clone(),
             actor_role: caller.role.clone(),
@@ -277,6 +342,12 @@ impl ToolCall {
             approval_mode: ApprovalMode::None,
             started_at: Instant::now(),
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn with_content_version(mut self, version: &'static str) -> Self {
+        self.content_version = matches!(version, "live" | "draft").then_some(version);
+        self
     }
 
     /// Overrides the caller role (for services resolving roles from a local `members` table).
@@ -356,6 +427,9 @@ impl ToolCall {
             trace_id: self.trace_id.clone(),
             span_id: format!("{:016x}", Uuid::new_v4().as_u64_pair().1),
             parent_span_id: self.parent_span_id.clone(),
+            case_id: self.case_id.clone(),
+            conversation_id: self.conversation_id.clone(),
+            content_version: self.content_version,
             actor_iss: self.actor_iss.clone(),
             actor_sub: self.actor_sub.clone(),
             actor_role: self.actor_role.clone(),

@@ -73,6 +73,12 @@ Back up PostgreSQL with `mstack/infra/postgres/backup.sh` and back up the `/data
 
 Run `node apps/backend/scripts/smoke.mjs https://cms.example.com/mcp` from the repository root with your CMS endpoint. Remote checks are read-only. The localhost test changes content and memberships. Use a disposable database, a fresh `SMOKE_ADMIN_INVITE` and a private development Auth log via `SMOKE_AUTH_LOG`.
 
+### Audit a content request
+
+Filter the service logs by `target = 'mstack::audit'`. For `entries_list`, `entry_get`, `entry_update` and `entry_delete`, `content_version` shows the requested `live` or `draft` version even when access is denied. Check `decision` and `status` for the result. Tool arguments and entry contents stay out of the audit record.
+
+Clients can reuse a UUID in `params._meta["at.mext.mstack/caseId"]` across related calls. Filter by `case_id` to follow that operation. For the local smoke test, set `SMOKE_AUDIT_LOG` to the backend's JSON stdout log to verify both allowed and denied reads.
+
 ## Deploy (Uncloud + Vercel)
 
 See [`skills/headcode-init/SKILL.md`](skills/headcode-init/SKILL.md) and [`compose.yaml`](compose.yaml).

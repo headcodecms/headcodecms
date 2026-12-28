@@ -13,7 +13,7 @@
 //   SMOKE_EMAIL / SMOKE_PASSWORD     Admin account (or bootstrap with SMOKE_ADMIN_INVITE)
 //   SMOKE_ADMIN_INVITE               Optional one-time admin invite token (from `headcode invite create admin`)
 //   SMOKE_GUEST_EMAIL                Second account to test membership & zero-PII invites
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const mcpUrl = process.argv[2] ?? "http://localhost:3080/mcp";
@@ -235,9 +235,17 @@ const rpc = (token, url, method, params) =>
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
   });
+const caseId = randomUUID();
+const threadId = randomUUID();
+const trace = randomBytes(16).toString("hex");
 const call = async (token, name, args = {}) => {
+  const _meta = {
+    "at.mext.mstack/caseId": caseId,
+    threadId,
+    traceparent: `00-${trace}-${randomBytes(8).toString("hex")}-01`,
+  };
   const response = await step(`tools/call ${name}`, () =>
-    rpc(token, mcpUrl, "tools/call", { name, arguments: args }).then((r) =>
+    rpc(token, mcpUrl, "tools/call", { name, arguments: args, _meta }).then((r) =>
       r.json(),
     ),
   );
@@ -429,6 +437,12 @@ try {
     slug: "smoke",
     version: "live",
   });
+  const liveList = await call(guest.token, "entries_list", { version: "live" });
+  const draftList = await call(guest.token, "entries_list", { version: "draft" });
+  check(
+    Array.isArray(liveList.entries) && refused(draftList, "Only members can read the draft"),
+    "guest can list live entries but cannot list drafts",
+  );
   check(guestLive.sections?.[0]?.data?.title === "Smoke live", "guest reads live");
   check(
     refused(
@@ -506,6 +520,23 @@ try {
   await call(admin.token, "entry_delete", { slug: "smoke", version: "draft" });
   await call(admin.token, "entry_delete", { slug: "smoke", version: "live" });
   if (saved.sections) await call(admin.token, "schema_push", { schema: saved });
+}
+
+if (process.env.SMOKE_AUDIT_LOG) {
+  const events = readFileSync(process.env.SMOKE_AUDIT_LOG, "utf8")
+    .split("\n")
+    .filter((line) => line.includes(caseId))
+    .map((line) => JSON.parse(line));
+  const lists = events.filter((event) => event.tool_name === "entries_list");
+  check(
+    lists.length === 2 &&
+      lists[0].content_version === "live" && lists[0].decision === "allow" &&
+      lists[1].content_version === "draft" && lists[1].decision === "deny" &&
+      lists[0].conversation_id && lists[0].conversation_id === lists[1].conversation_id &&
+      events.every((event) => event.case_id === caseId && event.trace_id === trace) &&
+      !JSON.stringify(events).includes(threadId),
+    "MCP audit correlates allowed and denied reads without storing raw thread IDs",
+  );
 }
 
 console.log("\ntimings (ms):", timings);

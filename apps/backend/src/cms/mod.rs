@@ -10,7 +10,6 @@ use chrono::Utc;
 use rmcp::{
     ErrorData, RoleServer, ServerHandler,
     handler::server::{
-        common::Extension,
         skill_catalog::SkillCatalog,
         wrapper::{Json, Parameters},
     },
@@ -28,7 +27,7 @@ use crate::cms::{
     types::*,
 };
 use crate::kit::{
-    audit::{AccessKind, ToolCall},
+    audit::{AccessKind, AuditParts, ToolCall},
     auth::{self, Caller},
     db::Db,
     events,
@@ -108,6 +107,11 @@ struct Access<'a> {
 }
 
 impl Access<'_> {
+    fn with_version(mut self, version: Version) -> Self {
+        self.call = self.call.with_content_version(version.as_str());
+        self
+    }
+
     fn with_target(mut self, target_id: impl Into<String>) -> Self {
         self.call.set_target(target_id);
         self
@@ -227,10 +231,7 @@ impl Cms {
         description = "Get the site's schema: globals, collections and the JSON Schema of each section.",
         annotations(read_only_hint = true)
     )]
-    async fn schema_get(
-        &self,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<Json<Schema>, ErrorData> {
+    async fn schema_get(&self, AuditParts(parts): AuditParts) -> Result<Json<Schema>, ErrorData> {
         let access = self.access(&parts, "schema_get", AccessKind::Read).await?;
         let member = access.role.is_some();
         access
@@ -254,7 +255,7 @@ impl Cms {
     )]
     async fn schema_push(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<PushParams>,
     ) -> Result<Json<Pushed>, ErrorData> {
         let access = self
@@ -287,12 +288,13 @@ impl Cms {
     )]
     async fn entries_list(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<ListParams>,
     ) -> Result<Json<Entries>, ErrorData> {
         let access = self
             .access(&parts, "entries_list", AccessKind::Read)
-            .await?;
+            .await?
+            .with_version(params.version);
         access.read(params.version)?;
         access
             .run(async {
@@ -311,12 +313,13 @@ impl Cms {
     )]
     async fn entry_get(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<GetParams>,
     ) -> Result<Json<Entry>, ErrorData> {
         let access = self
             .access(&parts, "entry_get", AccessKind::Read)
             .await?
+            .with_version(params.version)
             .with_target(&params.slug);
         access.read(params.version)?;
         access
@@ -342,12 +345,13 @@ impl Cms {
     )]
     async fn entry_update(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<UpdateParams>,
     ) -> Result<Json<Entry>, ErrorData> {
         let access = self
             .access(&parts, "entry_update", AccessKind::Write)
             .await?
+            .with_version(params.version)
             .with_target(&params.slug);
         access.require(Role::Editor, "change entries")?;
         let caller = access.caller;
@@ -407,12 +411,13 @@ impl Cms {
     )]
     async fn entry_delete(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<DeleteParams>,
     ) -> Result<Json<Entries>, ErrorData> {
         let access = self
             .access(&parts, "entry_delete", AccessKind::Write)
             .await?
+            .with_version(params.version)
             .with_target(&params.slug);
         access.require(Role::Editor, "change entries")?;
         let caller = access.caller;
@@ -452,10 +457,7 @@ impl Cms {
         description = "Publish: replace live with the whole draft. Refused if a draft entry does not match the schema. Saves live as a snapshot and emits headcode.published.",
         annotations(destructive_hint = true)
     )]
-    async fn publish(
-        &self,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<Json<Published>, ErrorData> {
+    async fn publish(&self, AuditParts(parts): AuditParts) -> Result<Json<Published>, ErrorData> {
         let access = self.access(&parts, "publish", AccessKind::Write).await?;
         access.require(Role::Editor, "publish")?;
         let caller = access.caller;
@@ -532,7 +534,7 @@ impl Cms {
     )]
     async fn snapshots_list(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
     ) -> Result<Json<Snapshots>, ErrorData> {
         let access = self
             .access(&parts, "snapshots_list", AccessKind::Read)
@@ -558,7 +560,7 @@ impl Cms {
     )]
     async fn rollback(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<RollbackParams>,
     ) -> Result<Json<RolledBack>, ErrorData> {
         let access = self
@@ -624,7 +626,7 @@ impl Cms {
     )]
     async fn changes_list(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
     ) -> Result<Json<Changes>, ErrorData> {
         let access = self
             .access(&parts, "changes_list", AccessKind::Read)
@@ -664,10 +666,7 @@ impl Cms {
         description = "Discard the draft: replace it with live. Live is not changed.",
         annotations(destructive_hint = true)
     )]
-    async fn draft_reset(
-        &self,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<Json<Reset>, ErrorData> {
+    async fn draft_reset(&self, AuditParts(parts): AuditParts) -> Result<Json<Reset>, ErrorData> {
         let access = self
             .access(&parts, "draft_reset", AccessKind::Write)
             .await?;
@@ -703,7 +702,7 @@ impl Cms {
     )]
     async fn preview_link(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
     ) -> Result<Json<Preview>, ErrorData> {
         let access = self
             .access(&parts, "preview_link", AccessKind::Read)
@@ -735,7 +734,7 @@ impl Cms {
     )]
     async fn preview_rotate(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
     ) -> Result<Json<Preview>, ErrorData> {
         let access = self
             .access(&parts, "preview_rotate", AccessKind::Write)
@@ -766,7 +765,7 @@ impl Cms {
     )]
     async fn media_list(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
     ) -> Result<Json<MediaList>, ErrorData> {
         let access = self.access(&parts, "media_list", AccessKind::Read).await?;
         access.require(Role::Editor, "see the media")?;
@@ -791,7 +790,7 @@ impl Cms {
     )]
     async fn media_add(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<MediaAddParams>,
     ) -> Result<Json<Media>, ErrorData> {
         let id = Uuid::new_v4().to_string();
@@ -829,7 +828,7 @@ impl Cms {
     )]
     async fn media_delete(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<MediaDeleteParams>,
     ) -> Result<Json<MediaDeleted>, ErrorData> {
         let access = self
@@ -862,7 +861,7 @@ impl Cms {
     )]
     async fn members_list(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
     ) -> Result<Json<Members>, ErrorData> {
         let access = self
             .access(&parts, "members_list", AccessKind::Read)
@@ -882,7 +881,7 @@ impl Cms {
     )]
     async fn invite_create(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<InviteCreateParams>,
     ) -> Result<Json<InviteCreated>, ErrorData> {
         let access = self
@@ -914,7 +913,7 @@ impl Cms {
     )]
     async fn invite_redeem(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<InviteRedeemParams>,
     ) -> Result<Json<InviteRedeemed>, ErrorData> {
         let caller = auth::caller(&parts)?;
@@ -945,7 +944,7 @@ impl Cms {
     )]
     async fn invite_revoke(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<InviteRevokeParams>,
     ) -> Result<Json<Members>, ErrorData> {
         let access = self
@@ -976,7 +975,7 @@ impl Cms {
     )]
     async fn member_role(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<MemberRoleParams>,
     ) -> Result<Json<Members>, ErrorData> {
         let access = self
@@ -1006,7 +1005,7 @@ impl Cms {
     )]
     async fn member_revoke(
         &self,
-        Extension(parts): Extension<Parts>,
+        AuditParts(parts): AuditParts,
         Parameters(params): Parameters<MemberRevokeParams>,
     ) -> Result<Json<Members>, ErrorData> {
         let access = self
