@@ -36,6 +36,7 @@ services:
     environment:
       PORT: "3081"
       DATABASE_URL: ${AUTH_DATABASE_URL:-}
+      AUTH_TRUST_PROXY: "true"
       AUTH_URL: ${AUTH_URL:-https://auth.example.com}
       MCP_RESOURCES: ${MCP_RESOURCES:-${HEADCODE_URL}/mcp}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}

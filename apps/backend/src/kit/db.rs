@@ -34,32 +34,70 @@ pub async fn open(migrations: &[&'static str]) -> Result<Option<Db>> {
             || env::var("MSTACK_ALLOW_DDL").as_deref() == Ok("1"),
         "use a restricted runtime role (MSTACK_ALLOW_DDL=1 is for local development only)"
     );
-    let ready: bool = sqlx::query_scalar(
-        "SELECT count(*) = $1 AND bool_and(success AND version BETWEEN 1 AND $1) FROM _sqlx_migrations"
-    )
-    .bind(migrations.len() as i64)
-    .fetch_one(&pool)
-    .await
-    .context("run --migrate with the deployment role first")?;
-    ensure!(ready, "database migrations do not match this service");
+    check_schema(&pool, migrations).await?;
     Ok(Some(pool))
 }
 
-pub async fn migrate(pool: &Db, migrations: &[&'static str]) -> Result<()> {
+// Only an explicitly compatible tail may be unknown to a rolling-back binary.
+const COMPATIBLE: &str = "service:backward-compatible";
+
+async fn check_schema(pool: &Db, migrations: &[&'static str]) -> Result<()> {
+    let applied: Vec<(i64, bool, Vec<u8>, String)> = sqlx::query_as(
+        "SELECT version, success, checksum, description FROM _sqlx_migrations ORDER BY version",
+    )
+    .fetch_all(pool)
+    .await
+    .context("run --migrate with the deployment role first")?;
+    ensure!(
+        applied.len() >= migrations.len(),
+        "pending migrations: run --migrate"
+    );
+    let expected = migrator(migrations);
+    let mut steps = expected.iter();
+    for (index, (version, success, checksum, description)) in applied.into_iter().enumerate() {
+        ensure!(
+            success && version == index as i64 + 1,
+            "failed or missing migration at step {}",
+            index + 1
+        );
+        match steps.next() {
+            Some(step) => ensure!(
+                step.checksum.as_ref() == checksum,
+                "changed migration {version}"
+            ),
+            None => ensure!(
+                description == COMPATIBLE,
+                "migration {version} blocks rollback"
+            ),
+        }
+    }
+    Ok(())
+}
+
+fn migrator(migrations: &[&'static str]) -> Migrator {
     let steps = migrations
         .iter()
         .enumerate()
         .map(|(i, sql)| {
             Migration::new(
                 i as i64 + 1,
-                "service".into(),
+                if sql.lines().next() == Some("-- backward-compatible") {
+                    COMPATIBLE
+                } else {
+                    "service"
+                }
+                .into(),
                 MigrationType::Simple,
                 SqlStr::from_static(sql),
                 false,
             )
         })
         .collect();
-    Migrator::with_migrations(steps).run(pool).await?;
+    Migrator::with_migrations(steps)
+}
+
+pub async fn migrate(pool: &Db, migrations: &[&'static str]) -> Result<()> {
+    migrator(migrations).run(pool).await?;
     Ok(())
 }
 
