@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target \
     cargo build --locked --release --bin headcode && cp target/release/headcode /usr/local/bin/headcode
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 LABEL org.opencontainers.image.source="https://github.com/headcodecms/headcodecms"
 LABEL org.opencontainers.image.licenses="MIT"
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
